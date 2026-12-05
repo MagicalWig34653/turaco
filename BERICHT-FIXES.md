@@ -2,7 +2,7 @@
 
 Branch: `codex/review-fixes`.
 
-Für jeden Befund wurden die Regressionstests vor dem Produktivfix geschrieben und anschließend zusammen mit dem Fix und der zugehörigen Dokumentation committed. Auf ausdrückliche Vorgabe wurden keine Tests, Builds, Docker-Befehle oder `make check` ausgeführt. Ein ausgeführter Rot-/Grün-Nachweis liegt deshalb nicht vor; die unten beschriebenen roten Ergebnisse sind aus dem ursprünglichen Fehlerpfad abgeleitet.
+Für jeden Befund wurden die Regressionstests vor dem Produktivfix geschrieben und anschließend zusammen mit dem Fix und der zugehörigen Dokumentation committed. Beim Erstellen wurden auf ausdrückliche Vorgabe keine Tests ausgeführt. Der Rot-/Grün-Nachweis wurde am 5.12.2026 nachgeholt (Abschnitt „Ausgeführter Rot-/Grün-Nachweis“).
 
 ## 1. Rechteprüfung beim Zurücksetzen einer Board-Zuordnung
 
@@ -81,10 +81,22 @@ Für die genannten Testbefehle `TEST_DATABASE_URL` (alternativ `DATABASE_URL`) a
 
 `BEFUNDE.md` wurde unverändert und unversioniert belassen.
 
+## Ausgeführter Rot-/Grün-Nachweis (5.12.2026)
+
+Gegen eine frisch migrierte PostgreSQL 18.6 (`TURACO_REQUIRE_DB_TESTS=true`) wurden je Fix nur die Produktivdateien des Fix-Commits zurückgenommen (`git diff <fix>^ <fix> -- <Produktivdateien> | git apply -R`), die Regressionstests blieben auf dem Stand von `main`. Danach wurden die Dateien wiederhergestellt und die Tests erneut ausgeführt.
+
+| Fix | Ohne Fix (rot) | Mit Fix (grün) |
+| --- | --- | --- |
+| `aafdb9e` | `TestBoardClearPlacementRequiresEdit`: Leser erhält HTTP 200 und ändert die gemeinsame Zuordnung | PASS |
+| `9d5991b` | `TestExternalSyncSerializesPushesPerTicket`: zweiter Worker pusht während des ersten Pushs; `TestExternalSyncStaleSuccessRequiresCurrentPush`: veralteter Erfolg bleibt `synced` | PASS |
+| `c88497f` | `Test(Local\|Directory\|Entra)LoginCookieUsesAbsoluteLifetime`: Cookie-`MaxAge=1799` statt etwa 28799 | PASS |
+
+Alle Fehlschläge waren Assertion-Fehler, keine Build-Fehler. Anschließend lief `make test-go` (`go test -count=1 -p 1`) vollständig grün.
+
 ## Zusammenfassung in fünf Zeilen
 
 1. Board-Zuordnungen werden nur mit Bearbeitungsrecht unter der bestehenden Rangsperre geändert.
 2. Externe Pushs werden je Ticket workerübergreifend serialisiert; veraltete Erfolge erzwingen eine Wiederholung.
 3. Sitzungs-Cookies gelten bis zum absoluten Ende; Idle-Timeouts werden weiterhin serverseitig durchgesetzt.
 4. Drei deutsche Fix-Commits enthalten jeweils zuerst geschriebene Regressionstests und aktualisierte Dokumentation.
-5. `go vet ./...` ist erfolgreich; Tests, Builds, Docker und `make check` wurden nicht ausgeführt.
+5. Rot-/Grün-Nachweis gegen PostgreSQL 18.6 ausgeführt: jeder Regressionstest ist ohne seinen Fix rot und mit Fix grün; `make test-go` ist grün.

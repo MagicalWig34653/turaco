@@ -96,6 +96,7 @@ Target designs with implementation notes; [current status](product/current-statu
 
 ## Decisions
 - [ADR index](decisions/README.md)
+- [Operational decisions log](entscheidungen.md)
 
 ## Generated reference
 - [Permissions](reference/permissions.md)
