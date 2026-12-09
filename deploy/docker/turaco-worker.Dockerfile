@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM golang:1.27.3-alpine AS build
+FROM golang:1.27.4-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -11,7 +11,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/turaco-
 # Migration runner and its SQL files (run as a one-shot container; see deploy/compose/full.yaml).
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/turaco-migrate ./backend/cmd/turaco-migrate
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
 COPY --from=build /out/turaco-worker /usr/local/bin/turaco-worker
 COPY --from=build /out/turaco-admin /usr/local/bin/turaco-admin
