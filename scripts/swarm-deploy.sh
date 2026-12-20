@@ -55,7 +55,11 @@ if [[ -n "${SMTP_HOST:-}" && -n "${SMTP_USERNAME:-}" ]]; then compose_args+=(-c 
 rc=0; placement_prepare "$work_dir/placement.yaml" || rc=$?
 case $rc in 0) compose_args+=(-c "$work_dir/placement.yaml") ;; 1) ;; *) exit 2 ;; esac
 for f in ${STACK_EXTRA_FILES:-}; do compose_args+=(-c "$f"); done
-deploy_stack() { docker stack deploy --resolve-image never --prune "${compose_args[@]}" "$STACK"; }
+# Docker's own progress lines are English and say nothing new here; errors stay visible on stderr. Docker before 26 has
+# no --detach for stacks.
+detach=()
+! docker stack deploy --help 2>/dev/null | grep -q -- --detach || detach=(--detach=true)
+deploy_stack() { docker stack deploy ${detach[@]+"${detach[@]}"} --resolve-image never --prune "${compose_args[@]}" "$STACK" >/dev/null; }
 # First installation, or a removed/outdated migration service: create it without starting the application.
 if ! docker service inspect "${STACK}_backend" >/dev/null 2>&1; then
   API_REPLICAS=0 WORKER_REPLICAS=0 WEB_REPLICAS=0 deploy_stack
