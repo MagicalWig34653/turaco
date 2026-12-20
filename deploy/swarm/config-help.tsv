@@ -1,0 +1,2 @@
+# key<TAB>long explanation for settings.sh --info and the menu; \n is a line break.
+STACK_SUBNET	Eigenes Netz der Dienste. Die API vertraut nur aus diesem Netz der Absenderadresse, die die Weboberfläche weiterreicht.

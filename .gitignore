@@ -5,6 +5,7 @@
 .env
 .env.*
 !.env.example
+!.env.dev.example
 node_modules
 frontend/dist/
 frontend/test-results/

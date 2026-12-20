@@ -16,4 +16,4 @@ Read:
 
 ## Secret handling
 
-Never commit `.env`, credentials, private keys, API tokens, LDAP passwords or customer exports. Use `.env.example` only for non-secret examples.
+Never commit `.env`, credentials, private keys, API tokens, LDAP passwords or customer exports. Use `.env.example` and `.env.dev.example` only for non-secret examples.

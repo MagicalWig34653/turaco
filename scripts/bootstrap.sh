@@ -6,8 +6,8 @@ cd "$ROOT"
 ./scripts/doctor.sh
 
 if [[ ! -f .env ]]; then
-  cp .env.example .env
-  echo 'Created .env from .env.example'
+  cp .env.dev.example .env
+  echo 'Created .env from .env.dev.example'
 fi
 
 if [[ ! -f go.sum ]]; then

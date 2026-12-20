@@ -16,7 +16,7 @@ There is one conceptual development environment: native Go/Node toolchain plus P
 - `scripts/doctor.sh` requires Colima only on macOS; everywhere it requires a reachable Docker daemon.
 - CI and cloud sessions set `TURACO_REQUIRE_DB_TESTS=true`, so database tests fail instead of skipping when PostgreSQL is unavailable.
 
-No production code, configuration or container image changes. No secrets are required; `.env` is created from `.env.example`.
+No production code, configuration or container image changes. No secrets are required; `.env` is created from `.env.dev.example`.
 
 ## Consequences
 

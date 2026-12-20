@@ -76,7 +76,7 @@ Email is off unless `SMTP_HOST` is set; to try it locally point `SMTP_HOST`, `SM
 
 ## Configuration switches you need locally
 
-The complete list is the generated [configuration reference](../reference/configuration.md); `.env.example` holds only the non-secret development defaults. The GoLand **Turaco API** run configuration sets `AUTH_EMERGENCY_LOGIN_ENABLED=true`; when you start the API with `make api` from a terminal, add it to `.env` (or the shell) yourself, otherwise the `devadmin` login of `make dev-setup` and every simulation persona answers 404.
+The complete list is the generated [configuration reference](../reference/configuration.md); `.env.dev.example` holds only the non-secret development defaults. The GoLand **Turaco API** run configuration sets `AUTH_EMERGENCY_LOGIN_ENABLED=true`; when you start the API with `make api` from a terminal, add it to `.env` (or the shell) yourself, otherwise the `devadmin` login of `make dev-setup` and every simulation persona answers 404.
 
 | Variable | Local use |
 |---|---|
@@ -127,7 +127,7 @@ Claude Code cloud sessions use this same environment through an automatic adapte
 
 ## Environment
 
-`.env` is ignored. `.env.example` contains non-secret examples only. Never place real customer/production credentials into the repository.
+`.env` is ignored. `.env.dev.example` contains non-secret examples only. Never place real customer/production credentials into the repository.
 
 ## Deployment write capability: API and worker
 

@@ -1,0 +1,12 @@
+# Added when SMTP_USERNAME is set as well: authenticated relay.
+version: '3.8'
+services:
+  worker:
+    environment:
+      SMTP_USERNAME: ${SMTP_USERNAME}
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+    secrets: [smtp_password]
+secrets:
+  smtp_password:
+    external: true
+    name: ${SMTP_PASSWORD_SECRET:-turaco_smtp_password}

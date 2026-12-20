@@ -1,0 +1,43 @@
+#key	group	type	default	unit	min	max	choices	apply	secret	summary
+TURACO_IMAGE_TAG	Image und Replikate	text:imagetag	edge			128		envOnly	0	Tag der drei Images. Besser ein fester Tag (sha-<Commit>) als edge; update.sh setzt ihn.
+TURACO_STACK	Image und Replikate	text:stackname	turaco			31		envOnly	0	Name des Swarm-Stacks; setup.sh trägt ihn ein, update.sh liest ihn.
+API_REPLICAS	Image und Replikate	int	2		1	50		envOnly	0	Anzahl der API-Replikate.
+WORKER_REPLICAS	Image und Replikate	int	1		1	20		envOnly	0	Anzahl der Worker (Hintergrundaufgaben).
+WEB_REPLICAS	Image und Replikate	int	2		1	50		envOnly	0	Anzahl der Web-Replikate.
+WEB_PORT	Netz	int	38090		1	65535		envOnly	0	Veröffentlichter Port der Weboberfläche (davor gehört ein TLS-Reverse-Proxy).
+STACK_SUBNET	Netz	text:free	10.77.0.0/24			18		envOnly	0	Netz des Stacks; nur ändern, wenn es sich mit dem eigenen Netz überschneidet.
+CPU_LIMIT	Image und Replikate	number	0	CPUs	0	256		envOnly	0	CPU-Limit je Replikat (0 = unbegrenzt).
+MEMORY_LIMIT	Image und Replikate	text:memlimit	0			16		envOnly	0	Speicher-Limit je Replikat, z. B. 512M (0 = unbegrenzt).
+DB_HOST	Datenbank	text:dbhost				253		envOnly	0	Host der externen PostgreSQL (von allen Swarm-Knoten erreichbar). Pflicht.
+DB_PORT	Datenbank	int	5432		1	65535		envOnly	0	Port der PostgreSQL.
+DB_NAME	Datenbank	text:dbident	turaco			64		envOnly	0	Name der Datenbank.
+DB_USER	Datenbank	text:dbuser	turaco			64		envOnly	0	Datenbank-Benutzer. Das Passwort liegt im Swarm-Secret.
+PUBLIC_BASE_URL	Anwendung	text:httpurl?				255		envOnly	0	Öffentliche Adresse der Weboberfläche (https://host).
+AUTH_EMERGENCY_LOGIN_ENABLED	Anmeldung	bool	false					envOnly	0	Anmeldung mit dem Notfallkonto erlauben.
+AUTH_LOCAL_LOGIN_ENABLED	Anmeldung	bool	false					envOnly	0	Lokale Konten für Personen außerhalb des Verzeichnisses (braucht E-Mail).
+SESSION_COOKIE_SECURE	Anmeldung	bool	true					envOnly	0	Nur für Testinstallationen ohne TLS auf false setzen.
+SESSION_IDLE_TIMEOUT	Anmeldung	text:free	8h			16		envOnly	0	Abmeldung nach Untätigkeit, z. B. 8h.
+SESSION_ABSOLUTE_TIMEOUT	Anmeldung	text:free	24h			16		envOnly	0	Längste Sitzungsdauer, z. B. 24h.
+LOG_LEVEL	Anwendung	choice	info				debug|info|warn|error	envOnly	0	Ausführlichkeit der Protokolle.
+TENANT_ID	Anwendung	text:free	default			100		envOnly	0	Kennung der Installation; nach dem ersten Start nicht ändern.
+LDAP_URL	Verzeichnis	text:free?				256		envOnly	0	ldaps://host:636; leer: kein Verzeichnis.
+LDAP_PROVIDER_KEY	Verzeichnis	text:free	ad			63		envOnly	0	Fester Schlüssel des Verzeichnisses; später nicht ändern.
+LDAP_DIRECTORY_TYPE	Verzeichnis	choice	active_directory				active_directory|openldap	envOnly	0	Art des Verzeichnisses.
+LDAP_BIND_DN	Verzeichnis	text:free?				512		envOnly	0	Lesendes Dienstkonto (DN).
+LDAP_USER_BASE_DN	Verzeichnis	text:free?				512		envOnly	0	Suchbasis der Benutzer.
+LDAP_GROUP_BASE_DN	Verzeichnis	text:free?				512		envOnly	0	Suchbasis der Gruppen.
+SMTP_HOST	E-Mail	text:hostaddr?				256		envOnly	0	Mailserver; leer: kein E-Mail-Versand.
+SMTP_PORT	E-Mail	int			1	65535		envOnly	0	Port (leer: passend zur Verschlüsselung).
+SMTP_SECURITY	E-Mail	choice	starttls				starttls|tls	envOnly	0	starttls (Port 587) oder tls (Port 465).
+SMTP_FROM	E-Mail	text:mailbox?				256		envOnly	0	Absenderadresse.
+EMAIL_BASE_URL	E-Mail	text:httpurl?				255		envOnly	0	Öffentliche Adresse für Links in E-Mails (https).
+SMTP_USERNAME	E-Mail	text:free?				256		envOnly	0	Benutzer am Mailserver; leer: ohne Anmeldung.
+DB_PASSWORD_SECRET	Secret-Namen	text:secretname	turaco_db_password			64		envOnly	0	Name des Swarm-Secrets mit dem DB-Passwort.
+SMTP_PASSWORD_SECRET	Secret-Namen	text:secretname	turaco_smtp_password			64		envOnly	0	Name des Swarm-Secrets mit dem SMTP-Passwort.
+LDAP_PASSWORD_SECRET	Secret-Namen	text:secretname	turaco_ldap_bind_password			64		envOnly	0	Name des Swarm-Secrets mit dem LDAP-Passwort.
+DB_PASSWORD	Datenbank	secret						envOnly	1	Datenbank-Passwort (Swarm-Secret).
+SMTP_PASSWORD	E-Mail	secret						envOnly	1	SMTP-Passwort (Swarm-Secret).
+LDAP_BIND_PASSWORD	Verzeichnis	secret						envOnly	1	Passwort des Dienstkontos (Swarm-Secret).
+PLACEMENT_CONSTRAINTS	Image und Replikate	text:free?				200		envOnly	0	Swarm-Bedingungen für API und Migration, z. B. node.role==worker (leer: keine).
+PLACEMENT_PREFERENCES	Image und Replikate	text:free?				200		envOnly	0	Verteilung über Knoten-Labels, z. B. node.labels.zone (leer: keine).
+EXCLUDE_LABEL	Image und Replikate	text:free?				200		envOnly	0	Knoten mit diesem Label=true bekommen keine API-Aufgabe (leer: keine Ausnahme).

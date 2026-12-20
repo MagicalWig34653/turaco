@@ -172,7 +172,7 @@ type Descriptor struct {
 var Registry = []Descriptor{
 	{Name: "APP_ENV", Type: "string", Default: "development", Description: "Runtime environment name."},
 	{Name: "HTTP_ADDR", Type: "string", Default: ":8080", Description: "HTTP listen address for turaco-api."},
-	{Name: "DATABASE_URL", Type: "string", Required: true, Secret: true, Description: "PostgreSQL connection URL."},
+	{Name: "DATABASE_URL", Type: "string", Secret: true, Description: "PostgreSQL connection URL. Required unless DB_HOST is set."},
 	{Name: "S3_ENDPOINT", Type: "string", Description: "S3-compatible endpoint; set for non-AWS/local providers."},
 	{Name: "S3_REGION", Type: "string", Default: "us-east-1", Description: "S3 region."},
 	{Name: "S3_BUCKET", Type: "string", Default: "turaco-dev", Description: "Object-storage bucket/namespace."},
@@ -282,7 +282,6 @@ func Load() (Config, error) {
 	cfg := Config{
 		Environment: getenv("APP_ENV", "development"),
 		HTTPAddr:    getenv("HTTP_ADDR", ":8080"),
-		DatabaseURL: os.Getenv("DATABASE_URL"),
 		S3Endpoint:  os.Getenv("S3_ENDPOINT"),
 		S3Region:    getenv("S3_REGION", "us-east-1"),
 		S3Bucket:    getenv("S3_BUCKET", "turaco-dev"),
@@ -338,10 +337,14 @@ func Load() (Config, error) {
 	if !tenantIDPattern.MatchString(cfg.TenantID) {
 		return Config{}, fmt.Errorf("TENANT_ID must be 1 to 100 characters of letters, digits, '.', '_' and '-'")
 	}
-	if cfg.DatabaseURL == "" {
-		return Config{}, fmt.Errorf("DATABASE_URL is required")
+	databaseURL, err := DatabaseURL()
+	if err != nil {
+		return Config{}, err
 	}
-	var err error
+	if databaseURL == "" {
+		return Config{}, fmt.Errorf("DATABASE_URL or DB_HOST is required")
+	}
+	cfg.DatabaseURL = databaseURL
 	if cfg.SessionIdleTimeout, err = getDuration("SESSION_IDLE_TIMEOUT", 8*time.Hour); err != nil {
 		return Config{}, err
 	}
