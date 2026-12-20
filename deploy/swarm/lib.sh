@@ -80,7 +80,7 @@ wait_for_rollout() {
   while :; do
     ustate="$(docker service inspect "$BACKEND" --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' 2>/dev/null || true)"
     replicas="$(docker service ls --filter "name=${BACKEND}" --format '{{.Name}} {{.Replicas}}' | awk -v n="$BACKEND" '$1 == n {print $2; exit}')"
-    now="Ausrollen ${BACKEND}: ${replicas} Instanzen bereit${ustate:+ (Stand: ${ustate})}"
+    now="Ausrollen ${BACKEND}: ${replicas} Instanzen bereit"
     if [ "$now" != "$last" ]; then say "$now"; last="$now"; fi
     case "$ustate" in
       completed|"") case "$replicas" in */*) [ "${replicas%%/*}" = "${replicas##*/}" ] && [ "${replicas%%/*}" != 0 ] && { say "Ausrollen abgeschlossen: ${BACKEND}."; break; } ;; esac ;;
