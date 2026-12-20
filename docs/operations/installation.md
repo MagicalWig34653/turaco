@@ -45,7 +45,7 @@ State lives in PostgreSQL and object storage; API and worker nodes keep no requi
 git clone <repository url> turaco && cd turaco
 ```
 
-The repository is <https://github.com/MagicalWig34653/turaco>; images are `ghcr.io/magicalwig34653/turaco/turaco-{api,worker,web}` (amd64 and arm64). For a Docker Swarm installation use the operations-only branch `deploy` with `deploy/swarm/setup.sh`; see [Operating Turaco](../BETRIEB.md) (German).
+The repository is <https://github.com/MagicalWig34653/turaco>; images are `ghcr.io/magicalwig34653/turaco/turaco-{api,worker,web}` (amd64 and arm64). For a Docker Swarm installation use the operations-only branch `deploy` with `deploy/swarm/setup.sh`; see [Operating Turaco](https://github.com/MagicalWig34653/turaco/blob/main/docs/BETRIEB.md) (German).
 
 ### Native binaries and frontend
 
@@ -229,7 +229,7 @@ WantedBy=multi-user.target
 docker compose -f deploy/compose/full.yaml up -d --build
 ```
 
-For production containers on Docker Swarm use `deploy/swarm/` (`setup.sh`, `settings.sh`, `update.sh`) as described in [Operating Turaco](../BETRIEB.md). PostgreSQL and the TLS proxy stay outside the stack; attachments, push and AI providers are not part of it yet.
+For production containers on Docker Swarm use `deploy/swarm/` (`setup.sh`, `settings.sh`, `update.sh`) as described in [Operating Turaco](https://github.com/MagicalWig34653/turaco/blob/main/docs/BETRIEB.md). PostgreSQL and the TLS proxy stay outside the stack; attachments, push and AI providers are not part of it yet.
 
 ## 8. Serve the frontend and terminate TLS
 
