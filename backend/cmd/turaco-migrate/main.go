@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/config"
 )
 
 var migrationName = regexp.MustCompile(`^(\d+)_.*\.up\.sql$`)
@@ -31,9 +33,13 @@ func main() {
 	flag.Parse()
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
-	databaseURL := os.Getenv("DATABASE_URL")
+	databaseURL, err := config.DatabaseURL()
+	if err != nil {
+		logger.Error("read database configuration", "error", err)
+		os.Exit(1)
+	}
 	if databaseURL == "" {
-		logger.Error("DATABASE_URL is required")
+		logger.Error("DATABASE_URL or DB_HOST is required")
 		os.Exit(1)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

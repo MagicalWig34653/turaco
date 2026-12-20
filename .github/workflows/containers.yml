@@ -1,64 +1,104 @@
 name: Publish containers
 
+# Images turaco-api, turaco-worker and turaco-web for linux/amd64 and linux/arm64, built natively per architecture.
+# Gates: nothing reaches the registry before (1) the Swarm smoke test with default values (scripts/swarm-smoke.sh: setup.sh,
+# external PostgreSQL, break-glass sign-in) passed on this architecture and (2) the CI run of the same commit is green.
+# The tested images are pushed as they are; the merge job then sets one multi-arch manifest per image:
+#   push to main: sha-<short sha>, edge, latest      tag v1.2.3: 1.2.3, 1.2, sha-<short sha>
 on:
-  workflow_dispatch:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
+    tags: ['v*']
+  # Dry run of the gates: builds and smokes both architectures, pushes nothing.
+  workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
-  id-token: write
-  attestations: write
+  actions: read # scripts/wait-for-ci.sh reads the CI run of the commit
+
+concurrency:
+  group: containers-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  smoke:
     strategy:
+      fail-fast: true
       matrix:
         include:
-          - name: turaco-api
-            dockerfile: deploy/docker/turaco-api.Dockerfile
-          - name: turaco-worker
-            dockerfile: deploy/docker/turaco-worker.Dockerfile
-          - name: turaco-web
-            dockerfile: deploy/docker/turaco-web.Dockerfile
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 250 # history for the change list in the image label (deploy/swarm/update.sh shows it)
+      - name: Build the images
+        run: |
+          set -euo pipefail
+          changes="$(scripts/image-changes.sh --max 200 --label)"
+          for name in api worker web; do
+            docker build -f "deploy/docker/turaco-$name.Dockerfile" \
+              --build-arg VERSION="$GITHUB_REF_NAME" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --label "io.turaco.changes=$changes" \
+              -t "ghcr.io/${GITHUB_REPOSITORY,,}/turaco-$name:smoke" .
+          done
+      - name: Swarm smoke with default values
+        run: scripts/swarm-smoke.sh smoke
+      - name: Wait for green CI of this commit
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/wait-for-ci.sh "$GITHUB_SHA"
+      - uses: docker/login-action@v4
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push the tested images of this architecture
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          for name in api worker web; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}/turaco-$name"
+            docker tag "$image:smoke" "$image:sha-${GITHUB_SHA::7}-${{ matrix.arch }}"
+            docker push "$image:sha-${GITHUB_SHA::7}-${{ matrix.arch }}"
+          done
 
-      - name: Normalize image namespace
-        id: repo
-        shell: bash
-        run: echo "value=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-
+  merge:
+    needs: smoke
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    steps:
       - uses: docker/setup-buildx-action@v4
-
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: docker/metadata-action@v6
-        id: meta
-        with:
-          images: ghcr.io/${{ steps.repo.outputs.value }}/${{ matrix.name }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha,prefix=sha-
-
-      - name: Build and push
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ${{ matrix.dockerfile }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: VERSION=${{ github.ref_name }}
-          provenance: mode=max
-          sbom: true
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      - name: Set the multi-arch tags
+        run: |
+          set -euo pipefail
+          short="sha-${GITHUB_SHA::7}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            v="${GITHUB_REF_NAME#v}"
+            tags=("$v" "${v%.*}" "sha-${GITHUB_SHA::7}")
+          else
+            tags=(latest edge "sha-${GITHUB_SHA::7}")
+          fi
+          for name in api worker web; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}/turaco-$name"
+            args=()
+            for tag in "${tags[@]}"; do args+=(-t "$image:$tag"); done
+            docker buildx imagetools create "${args[@]}" "$image:$short-amd64" "$image:$short-arm64"
+            out="$(docker buildx imagetools inspect "$image:$short")"
+            echo "$out"
+            echo "$out" | grep -q 'Platform: *linux/amd64' && echo "$out" | grep -q 'Platform: *linux/arm64'
+          done

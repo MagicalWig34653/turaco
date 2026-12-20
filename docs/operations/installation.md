@@ -45,7 +45,7 @@ State lives in PostgreSQL and object storage; API and worker nodes keep no requi
 git clone <repository url> turaco && cd turaco
 ```
 
-The repository URL and published image names are not documented here (**not verified**; `deploy/swarm/stack.example.yaml` only has `ghcr.io/OWNER/REPOSITORY/...` placeholders and [Release](release.md) says images go to GHCR).
+The repository is <https://github.com/MagicalWig34653/turaco>; images are `ghcr.io/magicalwig34653/turaco/turaco-{api,worker,web}` (amd64 and arm64). For a Docker Swarm installation use the operations-only branch `deploy` with `deploy/swarm/setup.sh`; see [Operating Turaco](https://github.com/MagicalWig34653/turaco/blob/main/docs/BETRIEB.md) (German).
 
 ### Native binaries and frontend
 
@@ -98,7 +98,8 @@ Minimum for a production installation (API and worker unless stated):
 | Variable | Value | Meaning |
 | --- | --- | --- |
 | `APP_ENV` | `production` | Defaults to `development`. Only `development` allows clear-text LDAP and SMTP (`LDAP_ALLOW_PLAINTEXT`, `SMTP_ALLOW_PLAINTEXT`) and defaults `EMAIL_BASE_URL` to `http://localhost:5173`. Do not leave the default. |
-| `DATABASE_URL` | `postgres://turaco:...@host:5432/turaco?sslmode=verify-full` | Required. Secret. |
+| `DATABASE_URL` | `postgres://turaco:...@host:5432/turaco?sslmode=verify-full` | Required unless `DB_HOST` is set. Secret. |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD_FILE` | `db.example.org`, `5432`, `turaco`, `turaco`, `/run/secrets/db_password` | Alternative to `DATABASE_URL` (used by the Swarm stack): only the password is a secret. |
 | `HTTP_ADDR` | `:8080` (default) | API listen address. Bind to a loopback or private address when the proxy is on the same host. |
 | `EMAIL_BASE_URL` | `https://turaco.example.org` | Public address without a path; links in email are built from it. Must be https outside development, and every non-development environment must set it. Required when `SMTP_HOST` is set and when `AUTH_LOCAL_LOGIN_ENABLED=true`. |
 | `SESSION_COOKIE_SECURE` | `true` (default) | Keep the default; `false` is for plain-HTTP development only. |
@@ -164,7 +165,7 @@ docker run --rm -e DATABASE_URL='postgres://turaco:...@db.example.org:5432/turac
   --entrypoint /usr/local/bin/turaco-migrate <worker image>
 ```
 
-`deploy/compose/full.yaml` runs this as the one-shot service `turaco-migrate` (API and worker wait for `service_completed_successfully`); `deploy/swarm/stack.example.yaml` has a `replicated-job` service of the same name. In the swarm example the API and worker may start before the job finishes and report not-ready until the schema is current.
+`deploy/compose/full.yaml` runs this as the one-shot service `turaco-migrate` (API and worker wait for `service_completed_successfully`); the Swarm stack (`deploy/swarm/stack.yaml`) has a `migrate` service that `scripts/swarm-deploy.sh` runs before it rolls out the application.
 
 ## 7. Start the API and the worker
 
@@ -228,7 +229,7 @@ WantedBy=multi-user.target
 docker compose -f deploy/compose/full.yaml up -d --build
 ```
 
-For production containers, `deploy/swarm/stack.example.yaml` is an incomplete example (image digests, `APP_ENV: production`, a `database_url` secret, LDAP placeholders). It states that secrets, database HA, object storage, TLS, backups and monitoring are environment specific. The example passes `database_url` as a Docker secret while the configuration reference defines only an environment variable `DATABASE_URL` without a `_FILE` variant; how that secret reaches the process is **not verified**.
+For production containers on Docker Swarm use `deploy/swarm/` (`setup.sh`, `settings.sh`, `update.sh`) as described in [Operating Turaco](https://github.com/MagicalWig34653/turaco/blob/main/docs/BETRIEB.md). PostgreSQL and the TLS proxy stay outside the stack; attachments, push and AI providers are not part of it yet.
 
 ## 8. Serve the frontend and terminate TLS
 

@@ -12,7 +12,7 @@ cd "$ROOT"
 LOGIN="${DEV_ADMIN_LOGIN:-devadmin}"
 PASSWORD="${DEV_ADMIN_PASSWORD:-turaco-dev-password}"
 
-[[ -f .env ]] || cp .env.example .env
+[[ -f .env ]] || cp .env.dev.example .env
 
 ./scripts/compose.sh -f deploy/compose/dev.yaml up -d
 ./scripts/wait-for-postgres.sh

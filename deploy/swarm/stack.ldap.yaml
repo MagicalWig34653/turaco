@@ -1,0 +1,22 @@
+# Added when LDAP_URL is set: API (password login) and worker (sync, holds the bind password).
+version: '3.8'
+services:
+  backend:
+    environment:
+      LDAP_URL: ${LDAP_URL}
+      LDAP_PROVIDER_KEY: ${LDAP_PROVIDER_KEY:-ad}
+      LDAP_DIRECTORY_TYPE: ${LDAP_DIRECTORY_TYPE:-active_directory}
+  worker:
+    environment:
+      LDAP_URL: ${LDAP_URL}
+      LDAP_PROVIDER_KEY: ${LDAP_PROVIDER_KEY:-ad}
+      LDAP_DIRECTORY_TYPE: ${LDAP_DIRECTORY_TYPE:-active_directory}
+      LDAP_BIND_DN: ${LDAP_BIND_DN}
+      LDAP_USER_BASE_DN: ${LDAP_USER_BASE_DN}
+      LDAP_GROUP_BASE_DN: ${LDAP_GROUP_BASE_DN}
+      LDAP_BIND_PASSWORD_FILE: /run/secrets/ldap_bind_password
+    secrets: [ldap_bind_password]
+secrets:
+  ldap_bind_password:
+    external: true
+    name: ${LDAP_PASSWORD_SECRET:-turaco_ldap_bind_password}

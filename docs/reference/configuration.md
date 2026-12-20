@@ -30,7 +30,14 @@
 | `AUTOTASK_STATUS_MAP` | string | false | false | `` | Maps every Turaco ticket status to the tenant's Autotask status picklist value, for example `new=1,open=1,in_progress=8,waiting=7,resolved=5,closed=5,cancelled=5` (the numbers are examples; picklists are tenant specific). All of new, open, in_progress, waiting, resolved, closed and cancelled are required. |
 | `AUTOTASK_SYNC` | bool | false | false | `false` | Synchronize tickets with Autotask (external references, push jobs, inbound updates). The REST client is implemented from the vendor documentation and unverified against a live service (health reports `unverified` until a call succeeded); it needs the AUTOTASK_* API user settings, otherwise pushes fail with a visible "not configured" state. |
 | `CLAMAV_ADDRESS` | string | false | false | `` | host:port of the ClamAV daemon (clamd, TCP, INSTREAM protocol) in its own container. New attachments stay `pending` and are not downloadable until the worker scanned them clean; an unreachable scanner leaves them pending and platform health reports it. Required when STORAGE_DRIVER is set. clamd StreamMaxLength must be at least ATTACHMENT_MAX_BYTES. |
-| `DATABASE_URL` | string | true | true | `` | PostgreSQL connection URL. |
+| `DATABASE_URL` | string | false | true | `` | PostgreSQL connection URL. Required unless DB_HOST is set. |
+| `DB_HOST` | string | false | false | `` | PostgreSQL host; used with the other DB_* settings when DATABASE_URL is empty (container deployments). |
+| `DB_NAME` | string | false | false | `turaco` | PostgreSQL database (with DB_HOST). |
+| `DB_PASSWORD` | string | false | true | `` | Database password when no password file is used (with DB_HOST). |
+| `DB_PASSWORD_FILE` | string | false | true | `` | Path to a file with the database password (Docker secret); wins over DB_PASSWORD (with DB_HOST). |
+| `DB_PORT` | int | false | false | `5432` | PostgreSQL port (with DB_HOST). |
+| `DB_SSLMODE` | string | false | false | `prefer` | libpq sslmode of the connection built from DB_HOST. |
+| `DB_USER` | string | false | false | `turaco` | PostgreSQL user (with DB_HOST). |
 | `EMAIL_BASE_URL` | string | false | false | `` | Externally reachable address of the web application without a path, for example `https://turaco.example.org`; emails link to it. Required when SMTP_HOST is set; must be https outside development. Defaults to `http://localhost:5173` when APP_ENV=development; every other environment must set it explicitly. |
 | `EMAIL_DEFAULT_LOCALE` | string | false | false | `en` | Language of notification emails: `en` or `de` (recipients have no language setting yet). |
 | `ENTRA_ALLOWED_TENANT_IDS` | string | false | false | `` | Comma-separated tenant GUIDs accepted when ENTRA_TENANT_MODE=multi_restricted. |

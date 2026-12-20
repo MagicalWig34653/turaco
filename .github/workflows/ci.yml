@@ -50,6 +50,11 @@ jobs:
       - name: Apply migrations
         run: go run ./backend/cmd/turaco-migrate
 
+      - name: Operations scripts
+        run: |
+          make test-deploy
+          shellcheck -S error deploy/swarm/*.sh scripts/swarm-deploy.sh scripts/swarm-smoke.sh scripts/backup-db.sh scripts/restore-db.sh scripts/db-common.sh
+
       - name: Quality gate
         run: make check
 

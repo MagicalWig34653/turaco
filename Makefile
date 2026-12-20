@@ -4,7 +4,7 @@ SHELL := /bin/bash
 # which can contain Go packages (and tests) shipped by npm dependencies.
 GO_PACKAGES := ./backend/... ./agents/... ./tools/...
 
-.PHONY: help doctor bootstrap dev dev-setup infra-up infra-down lab-up lab-down lab-reset lab-verify migrate api worker frontend test test-go test-frontend e2e e2e-install lint fmt fmt-check typecheck archcheck load-test doccheck docs lockfiles-check docs-check check build docker-build clean site-build site-serve
+.PHONY: help doctor bootstrap dev dev-setup infra-up infra-down lab-up lab-down lab-reset lab-verify migrate api worker frontend test test-go test-frontend e2e e2e-install lint fmt fmt-check typecheck archcheck load-test doccheck docs lockfiles-check docs-check check build docker-build clean test-deploy site-build site-serve
 
 help:
 	@printf '%s\n' \
@@ -12,6 +12,7 @@ help:
 	  '' \
 	  '  make doctor       Check local toolchain' \
 	  '  make bootstrap    Install dependencies and initialize local development' \
+	  '  make test-deploy  Test the Swarm operations scripts (no Docker needed)' \
 	  '  make infra-up     Start PostgreSQL and local S3 mock in Colima/Docker' \
 	  '  make lab-up       Start optional lab services (Mailpit, Samba AD, Keycloak)' \
 	  '  make lab-down     Stop lab services (keeps data)' \
@@ -127,6 +128,9 @@ docs:
 
 lockfiles-check:
 	@./scripts/check-lockfiles.sh
+
+test-deploy:
+	@./scripts/test-deploy-scripts.sh
 
 docs-check:
 	@go run ./backend/cmd/turaco-docgen -check
