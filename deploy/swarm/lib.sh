@@ -80,16 +80,16 @@ wait_for_rollout() {
   while :; do
     ustate="$(docker service inspect "$BACKEND" --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' 2>/dev/null || true)"
     replicas="$(docker service ls --filter "name=${BACKEND}" --format '{{.Name}} {{.Replicas}}' | awk -v n="$BACKEND" '$1 == n {print $2; exit}')"
-    now="update=${ustate:-none} replicas=${replicas}"
+    now="Ausrollen ${BACKEND}: ${replicas} Instanzen bereit${ustate:+ (Stand: ${ustate})}"
     if [ "$now" != "$last" ]; then say "$now"; last="$now"; fi
     case "$ustate" in
-      completed|"") case "$replicas" in */*) [ "${replicas%%/*}" = "${replicas##*/}" ] && [ "${replicas%%/*}" != 0 ] && { say "Rollout completed."; break; } ;; esac ;;
+      completed|"") case "$replicas" in */*) [ "${replicas%%/*}" = "${replicas##*/}" ] && [ "${replicas%%/*}" != 0 ] && { say "Ausrollen abgeschlossen: ${BACKEND}."; break; } ;; esac ;;
       paused|rollback_started|rollback_completed|rollback_paused)
         docker service inspect "$BACKEND" --format '{{.UpdateStatus.Message}}' >&2 || true
         docker service ps "$BACKEND" --no-trunc --format '{{.Name}} {{.CurrentState}} {{.Error}}' | head -n 6 >&2 || true
-        die "rollout did not succeed (${ustate}); Swarm rolls back automatically" ;;
+        die "Ausrollen gescheitert (${ustate}); Swarm stellt die vorige Version selbst wieder her" ;;
     esac
-    [ "$waited" -lt "$limit" ] || die "rollout did not finish within ${limit}s (see: docker service ps ${BACKEND})"
+    [ "$waited" -lt "$limit" ] || die "Ausrollen nach ${limit} s noch nicht fertig (ansehen: docker service ps ${BACKEND})"
     sleep 3; waited=$((waited + 3))
   done
 }
