@@ -3,7 +3,7 @@ name: Deploy branch
 # Keeps the source-free `deploy` branch (operations files only) in sync with main.
 # History is appended linearly, one commit per sync, never force-pushed. Nothing is deployed.
 # `paths` below and the `files` list in the sync step must name the same files (GitHub reads `paths` statically);
-# scripts/test-deploy-branch.sh (CI) fails when they differ.
+# scripts/test-deploy-scripts.sh (CI) fails when they differ.
 on:
   push:
     branches: [main]

@@ -89,4 +89,4 @@ for ((i=0; i<120; i++)); do
 done
 [[ $i -lt 120 ]] || { echo 'Die Migration wurde nach 4 Minuten nicht fertig. Prüfen: docker service ps --no-trunc '"${STACK}_migrate"'; danach deploy/swarm/update.sh erneut starten.' >&2; exit 1; }
 deploy_stack
-echo "Migration complete; rollout started. Check health before accepting it."
+echo "Datenbank ist auf dem neuen Stand; das Ausrollen läuft."

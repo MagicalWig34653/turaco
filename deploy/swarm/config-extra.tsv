@@ -12,6 +12,7 @@ DB_HOST	Datenbank	text:dbhost				253		envOnly	0	Host der externen PostgreSQL (vo
 DB_PORT	Datenbank	int	5432		1	65535		envOnly	0	Port der PostgreSQL.
 DB_NAME	Datenbank	text:dbident	turaco			64		envOnly	0	Name der Datenbank.
 DB_USER	Datenbank	text:dbuser	turaco			64		envOnly	0	Datenbank-Benutzer. Das Passwort liegt im Swarm-Secret.
+DB_SSLMODE	Datenbank	choice	prefer				disable|prefer|require|verify-full	envOnly	0	Verschlüsselung zur Datenbank: prefer (wenn angeboten), require (immer), verify-full (mit Zertifikatsprüfung), disable.
 PUBLIC_BASE_URL	Anwendung	text:httpurl?				255		envOnly	0	Öffentliche Adresse der Weboberfläche (https://host).
 AUTH_EMERGENCY_LOGIN_ENABLED	Anmeldung	bool	false					envOnly	0	Anmeldung mit dem Notfallkonto erlauben.
 AUTH_LOCAL_LOGIN_ENABLED	Anmeldung	bool	false					envOnly	0	Lokale Konten für Personen außerhalb des Verzeichnisses (braucht E-Mail).

@@ -50,12 +50,23 @@ services:
 networks:
   extdb: {external: true, name: $NET}
 YAML
-(umask 077; printf 'DB_HOST=%s\nDB_PASSWORD=%s\nADMIN_PASSWORD=%s\nCHECK_NETWORK=%s\n' "$DB" "$db_password" "$admin_password" "$NET" > "$tmp/answers")
+# The database check stops a wrong password and an encryption the server does not offer, before anything is written.
+for case in 'DB_PASSWORD=wrong' "DB_PASSWORD=$db_password"$'\n''DB_SSLMODE=require'; do
+  (umask 077; printf 'DB_HOST=%s\n%s\nCHECK_NETWORK=%s\n' "$DB" "$case" "$NET" > "$tmp/answers")
+  if deploy/swarm/setup.sh --non-interactive --yes --stack "$STACK" --tag "$TAG" --env-file "$tmp/.env" \
+    --answers-file "$tmp/answers" >"$tmp/refused.log" 2>&1 || [[ -e "$tmp/.env" ]]; then
+    echo 'FAIL: setup.sh accepted a database it cannot sign in to' >&2; exit 1
+  fi
+  grep -q 'Anmeldung an der Datenbank fehlgeschlagen' "$tmp/refused.log" || { cat "$tmp/refused.log"; exit 1; }
+done
+(umask 077; printf 'DB_HOST=%s\nDB_PASSWORD=%s\nADMIN_PASSWORD=%s\nCHECK_NETWORK=%s\nDB_SSLMODE=disable\n' "$DB" "$db_password" "$admin_password" "$NET" > "$tmp/answers")
 STACK_EXTRA_FILES="$tmp/extdb.yaml" deploy/swarm/setup.sh --non-interactive --yes --stack "$STACK" --tag "$TAG" \
   --env-file "$tmp/.env" --answers-file "$tmp/answers" | tee "$tmp/setup.log"
 if grep -qF "$db_password" "$tmp/setup.log" "$tmp/.env" || grep -qF "$admin_password" "$tmp/setup.log" "$tmp/.env"; then
   echo 'FAIL: a password shows up in the output or the env file' >&2; exit 1
 fi
+[[ "$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Env}}' "${STACK}_backend")" == *DB_SSLMODE=disable* ]] \
+  || { echo 'FAIL: DB_SSLMODE did not reach the API' >&2; exit 1; }
 base="http://127.0.0.1:$PORT"
 page=$(curl -fsS -D "$tmp/headers" "$base/")
 grep -qi '^content-type: text/html' "$tmp/headers" && [[ "$page" == *'<div id="root"'* ]] || { echo 'FAIL: start page' >&2; exit 1; }
