@@ -22,13 +22,24 @@ CREATE DATABASE turaco OWNER turaco;
 
 ## Einrichten: `deploy/swarm/setup.sh`
 
-Im Menü Datenbank, Zugriff, Notfallkonto und bei Bedarf Verzeichnis und E-Mail ausfüllen, dann **Installieren**. Das Skript prüft die Datenbank-Anmeldung, schreibt `.env` (Modus 600, keine Geheimnisse darin), legt die Passwörter als Swarm-Secrets an, migriert, rollt aus und prüft, ob die Oberfläche antwortet.
+Im Menü Datenbank, Zugriff, Notfallkonto und bei Bedarf Verzeichnis und E-Mail ausfüllen, dann **Installieren**. Das Skript prüft die Datenbank-Anmeldung (schlägt sie fehl, bleiben die Eingaben im Menü stehen), schreibt `.env` (Modus 600, keine Geheimnisse darin), legt die Passwörter als Swarm-Secrets an, migriert, rollt aus und prüft, ob die Oberfläche antwortet.
 
-Ohne Menü (Automatisierung): `deploy/swarm/setup.sh --non-interactive --answers-file DATEI`. Die Antwortdatei enthält `NAME=WERT` wie `.env.example`, dazu `DB_PASSWORD`, `ADMIN_LOGIN`, `ADMIN_PASSWORD`. Sie wird nur gelesen, nie ausgeführt. Datei danach löschen.
+Ohne Menü (Automatisierung): `deploy/swarm/setup.sh --non-interactive --answers-file DATEI`. Die Antwortdatei enthält `NAME=WERT` wie `.env.example`, dazu `DB_PASSWORD`, `ADMIN_LOGIN`, `ADMIN_PASSWORD`, bei Bedarf `DB_SSLMODE`. Sie wird nur gelesen, nie ausgeführt. Datei danach löschen.
+
+## Verschlüsselung zur Datenbank: `DB_SSLMODE`
+
+| Wert | Bedeutung |
+| --- | --- |
+| `prefer` (Standard) | verschlüsselt, wenn die Datenbank es anbietet, sonst **unverschlüsselt** |
+| `require` | immer verschlüsselt, ohne Prüfung des Zertifikats |
+| `verify-full` | verschlüsselt, Zertifikat und Servername werden geprüft; nur mit Zertifikat einer öffentlichen Zertifizierungsstelle (eine eigene CA-Datei wird noch nicht eingebunden) |
+| `disable` | unverschlüsselt |
+
+Für den Betrieb `verify-full` wählen, mit eigener CA mindestens `require`. Einstellen: im Menü von `setup.sh` unter Datenbank, später `deploy/swarm/settings.sh --set DB_SSLMODE=require` und `deploy/swarm/update.sh --force`.
 
 ## Erste Anmeldung
 
-Ohne Verzeichnisanbindung legt `setup.sh` ein **Notfallkonto** an (Passwort mindestens 16 Zeichen). Auf der Anmeldeseite die Notfall-Anmeldung wählen. Die Sitzung endet nach spätestens einer Stunde, jede Nutzung wird protokolliert.
+`setup.sh` legt ein **Notfallkonto** an, wenn im Menü unter „Notfallkonto“ ein Passwort (mindestens 16 Zeichen) eingetragen wird. Ohne Verzeichnisanbindung ist das die einzige Anmeldung: Bleibt das Feld leer, warnt das Skript, dass sich niemand anmelden kann. Nachholen: `deploy/swarm/setup.sh --reconfigure`. Auf der Anmeldeseite die Notfall-Anmeldung wählen. Die Sitzung endet nach spätestens einer Stunde, jede Nutzung wird protokolliert.
 
 Von Hand (auf dem Knoten, auf dem der Worker läuft):
 
@@ -68,7 +79,7 @@ Das Skript sucht das neueste Image `sha-<Commit>`, zeigt die Änderungen, fragt 
 
 ## Noch nicht enthalten
 
-Dateianhänge (braucht S3 oder Dateispeicher und ClamAV), Push-Benachrichtigungen und KI-Anbindung sind in diesem Stack ausgeschaltet.
+Dateianhänge (braucht S3 oder Dateispeicher und ClamAV), Push-Benachrichtigungen und KI-Anbindung sind in diesem Stack ausgeschaltet. Es gibt nur den Weg über Docker Swarm: Ein Betrieb mit Docker Compose (ohne Swarm) ist noch nicht dabei.
 
 ## Fehlersuche
 

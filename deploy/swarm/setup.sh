@@ -38,7 +38,7 @@ while [ $# -gt 0 ]; do
     --no-deploy) NO_DEPLOY=1; shift ;;
     --dry-run) DRY=1; shift ;;
     --yes|-y) YES=1; shift ;;
-    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $1 (siehe --help)" >&2; exit 64 ;;
   esac
 done
@@ -50,7 +50,7 @@ die() { echo "Fehler: $*" >&2; exit 1; }
 . "$SCRIPT_DIR/lib.sh"
 
 # ---------------------------------------------------------------- answers: defaults < env file < answers file
-KEYS="TURACO_STACK TURACO_IMAGE_TAG WEB_PORT API_REPLICAS WORKER_REPLICAS WEB_REPLICAS DB_HOST DB_PORT DB_NAME DB_USER
+KEYS="TURACO_STACK TURACO_IMAGE_TAG WEB_PORT API_REPLICAS WORKER_REPLICAS WEB_REPLICAS DB_HOST DB_PORT DB_NAME DB_USER DB_SSLMODE
 PUBLIC_BASE_URL SESSION_COOKIE_SECURE AUTH_EMERGENCY_LOGIN_ENABLED LDAP_URL LDAP_BIND_DN LDAP_USER_BASE_DN
 LDAP_GROUP_BASE_DN SMTP_HOST SMTP_PORT SMTP_SECURITY SMTP_FROM EMAIL_BASE_URL SMTP_USERNAME DB_PASSWORD_SECRET
 SMTP_PASSWORD_SECRET LDAP_PASSWORD_SECRET"
@@ -78,7 +78,7 @@ fi
 [ -z "$STACK_ARG" ] || TURACO_STACK="$STACK_ARG"
 [ -z "$TAG_ARG" ] || TURACO_IMAGE_TAG="$TAG_ARG"
 TURACO_STACK="${TURACO_STACK:-turaco}"; WEB_PORT="${WEB_PORT:-38090}"; DB_PORT="${DB_PORT:-5432}"; DB_NAME="${DB_NAME:-turaco}"
-DB_USER="${DB_USER:-turaco}"; API_REPLICAS="${API_REPLICAS:-2}"; WORKER_REPLICAS="${WORKER_REPLICAS:-1}"
+DB_USER="${DB_USER:-turaco}"; DB_SSLMODE="${DB_SSLMODE:-prefer}"; API_REPLICAS="${API_REPLICAS:-2}"; WORKER_REPLICAS="${WORKER_REPLICAS:-1}"
 WEB_REPLICAS="${WEB_REPLICAS:-2}"; SESSION_COOKIE_SECURE="${SESSION_COOKIE_SECURE:-true}"; SMTP_SECURITY="${SMTP_SECURITY:-starttls}"
 [[ "$TURACO_STACK" =~ ^[a-z][a-z0-9-]{0,30}$ ]] || die "Ungültiger Stack-Name: $TURACO_STACK"
 DB_PASSWORD_SECRET="${DB_PASSWORD_SECRET:-${TURACO_STACK}_db_password}"
@@ -87,12 +87,21 @@ LDAP_PASSWORD_SECRET="${LDAP_PASSWORD_SECRET:-${TURACO_STACK}_ldap_bind_password
 
 have_secret() { [ "$DRY" = 0 ] && docker secret inspect "$1" >/dev/null 2>&1; }
 
+# True when the values leave no way to sign in: no directory, no new and no enabled emergency account.
+nobody_can_sign_in() { [ -z "$LDAP_URL" ] && [ -z "$ADMIN_PASSWORD" ] && [ "$AUTH_EMERGENCY_LOGIN_ENABLED" != true ]; }
+NO_SIGN_IN="Achtung: Ohne Notfallkonto und ohne Verzeichnis kann sich niemand anmelden."
+warn_sign_in() { ! nobody_can_sign_in || say "$NO_SIGN_IN Nachholen: deploy/swarm/setup.sh --reconfigure (Bereich Notfallkonto)."; }
+
 # Prints what is wrong with the current values (one line per problem); empty when everything can be installed.
 problems() {
   local k
+  for k in $KEYS; do
+    case "${!k}" in *[\$\`\\\"\']*) echo "$k: ohne \$, \`, \\ und Anführungszeichen." ;; esac
+  done
   [ -n "$DB_HOST" ] || echo "Datenbank: der Host fehlt."
   [[ "$DB_HOST" != *example.internal ]] || echo "Datenbank: der Host ist noch der Platzhalter."
-  [[ "$DB_HOST$DB_NAME$DB_USER" != *[[:space:]\$\`\\\"\']* ]] || echo "Datenbank: Host, Name und Benutzer ohne Leer- und Sonderzeichen."
+  [[ "$DB_HOST$DB_NAME$DB_USER" != *[[:space:]]* ]] || echo "Datenbank: Host, Name und Benutzer ohne Leerzeichen."
+  case "$DB_SSLMODE" in disable|prefer|require|verify-full) ;; *) echo "Datenbank: Verschlüsselung ist disable, prefer, require oder verify-full." ;; esac
   [[ "$DB_PORT" =~ ^[0-9]{1,5}$ ]] || echo "Datenbank: der Port muss eine Zahl sein."
   [[ "$WEB_PORT" =~ ^[0-9]{1,5}$ ]] || echo "Zugriff: der Port muss eine Zahl sein."
   [ -z "$PUBLIC_BASE_URL" ] || [[ "$PUBLIC_BASE_URL" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] || echo "Zugriff: Adresse wie https://turaco.example.org (ohne Pfad)."
@@ -112,8 +121,23 @@ problems() {
   fi
 }
 
+# Signs in to the database once; prints the database's own message on failure. Nothing to do without a new password.
+DB_CHECKED=""
+db_check() {
+  [ "$DRY" = 0 ] && [ "$SKIP_CHECKS" = 0 ] && [ -n "$DB_PASSWORD" ] || return 0
+  local now="$DB_USER@$DB_HOST:$DB_PORT/$DB_NAME $DB_SSLMODE $DB_PASSWORD" out root=""
+  [ "$now" != "$DB_CHECKED" ] || return 0
+  [ "$DB_SSLMODE" != verify-full ] || root=system
+  say "Datenbank-Anmeldung prüfen ($DB_USER@$DB_HOST:$DB_PORT/$DB_NAME) ..." >&2
+  out="$(PGPASSWORD="$DB_PASSWORD" PGSSLMODE="$DB_SSLMODE" docker run -q --rm ${CHECK_NETWORK:+--network "$CHECK_NETWORK"} \
+    -e PGPASSWORD -e PGSSLMODE ${root:+-e PGSSLROOTCERT=$root} \
+    postgres:18.6-alpine psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -Atc 'select 1' 2>&1)" \
+    || { printf '%s\n' "$out" | tail -n 4; return 1; }
+  DB_CHECKED="$now"
+}
+
 # ---------------------------------------------------------------- menu
-wt() { "$UI" --backtitle "Turaco (Swarm): Einrichtung" "$@" 3>&1 1>&2 2>&3; }
+wt() { "$UI" --backtitle "Turaco (Swarm): Einrichtung" "${BUTTONS[@]}" "$@" 3>&1 1>&2 2>&3; }
 input() { # variable title text
   local v; v="$(wt --title "$2" --inputbox "$3" 12 74 "${!1}")" || return 1
   printf -v "$1" '%s' "$v"
@@ -130,12 +154,20 @@ menu() {
   local choice="1" p
   command -v whiptail >/dev/null 2>&1 && UI=whiptail || { command -v dialog >/dev/null 2>&1 && UI=dialog; } \
     || die "whiptail (oder dialog) fehlt: apt install whiptail. Ohne Menü: --non-interactive --answers-file DATEI"
+  local s=button; [ "$UI" = whiptail ] || s=label
+  BUTTONS=("--ok-$s" OK "--cancel-$s" Zurück "--yes-$s" Ja "--no-$s" Nein)
+  local account cancel="--cancel-$s" errf
+  errf="$(mktemp)"
   [ -t 0 ] || die "keine Terminal-Eingabe: --non-interactive mit --answers-file verwenden"
   while :; do
-    choice="$(wt --title "Turaco einrichten" --cancel-button Abbrechen --default-item "$choice" --menu "Bereiche ausfüllen, dann Installieren." 20 76 7 \
+    if [ -n "$ADMIN_PASSWORD" ]; then account="$ADMIN_LOGIN"
+    elif [ "$AUTH_EMERGENCY_LOGIN_ENABLED" = true ]; then account="vorhanden"
+    elif [ -n "$LDAP_URL" ]; then account="kein neues Konto"
+    else account="fehlt: ohne Verzeichnis keine Anmeldung"; fi
+    choice="$(wt --title "Turaco einrichten" "$cancel" Abbrechen --default-item "$choice" --menu "Bereiche ausfüllen, dann Installieren." 20 76 7 \
       1 "Datenbank      $(shown "$DB_HOST")" \
       2 "Zugriff        $(shown "$PUBLIC_BASE_URL" "Port $WEB_PORT")" \
-      3 "Notfallkonto   $([ -n "$ADMIN_PASSWORD" ] && echo "$ADMIN_LOGIN" || echo "kein neues Konto")" \
+      3 "Notfallkonto   $account" \
       4 "Verzeichnis    $(shown "$LDAP_URL" "aus")" \
       5 "E-Mail         $(shown "$SMTP_HOST" "aus")" \
       I "Installieren")" || die "abgebrochen; es wurde nichts geändert"
@@ -144,6 +176,11 @@ menu() {
          input DB_PORT "Datenbank" "Port:" || continue
          input DB_NAME "Datenbank" "Name der Datenbank (sie muss schon existieren):" || continue
          input DB_USER "Datenbank" "Benutzer:" || continue
+         DB_SSLMODE="$(wt --title "Datenbank" --default-item "$DB_SSLMODE" --menu "Verschlüsselung zur Datenbank:" 15 74 4 \
+           prefer "verschlüsselt, wenn der Server es anbietet" \
+           require "immer verschlüsselt" \
+           verify-full "verschlüsselt, Zertifikat und Name werden geprüft" \
+           disable "unverschlüsselt (nur in einem abgeschotteten Netz)")" || continue
          password DB_PASSWORD "Datenbank" "Passwort des Benutzers$(have_secret "$DB_PASSWORD_SECRET" && echo ' (leer lassen: vorhandenes behalten)'):" || continue ;;
       2) input PUBLIC_BASE_URL "Zugriff" "Öffentliche Adresse hinter dem TLS-Proxy, z. B. https://turaco.example.org:" || continue
          input WEB_PORT "Zugriff" "Port auf diesem Server, auf den der Proxy zeigt:" || continue ;;
@@ -164,7 +201,14 @@ menu() {
          [ -z "$SMTP_USERNAME" ] || password SMTP_PASSWORD "E-Mail" "Passwort:" || continue ;;
       I) p="$(problems)"
          if [ -n "$p" ]; then wt --title "Noch nicht vollständig" --msgbox "$p" 16 76 || true; continue; fi
-         [ "$YES" = 1 ] || wt --title "Installieren" --yesno "Jetzt installieren?\n\nStack: $TURACO_STACK\nDatenbank: $DB_USER@$DB_HOST:$DB_PORT/$DB_NAME\nPort: $WEB_PORT" 14 70 || continue
+         if ! db_check >"$errf"; then
+           wt --title "Datenbank nicht erreichbar" --msgbox "Die Anmeldung an der Datenbank ist fehlgeschlagen. Deine Eingaben bleiben erhalten; bitte unter Datenbank korrigieren.\n\n$(cat "$errf")" 18 76 || true
+           choice=1; continue
+         fi
+         p="Jetzt installieren?\n\nStack: $TURACO_STACK\nDatenbank: $DB_USER@$DB_HOST:$DB_PORT/$DB_NAME\nPort: $WEB_PORT"
+         ! nobody_can_sign_in || p="$p\n\n$NO_SIGN_IN"
+         [ "$YES" = 1 ] || wt --title "Installieren" --yesno "$p" 16 70 || continue
+         rm -f "$errf"
          return 0 ;;
     esac
   done
@@ -194,6 +238,7 @@ elif [ "$NONINTERACTIVE" = 0 ]; then
   menu
 fi
 p="$(problems)"; [ -z "$p" ] || die "$p"
+warn_sign_in
 
 # ---------------------------------------------------------------- image tag
 IMAGE_BASE="$(stack_image_base)"; REPO="${IMAGE_BASE#ghcr.io/}"
@@ -207,15 +252,11 @@ fi
 [[ "$TURACO_IMAGE_TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || die "Ungültiger Image-Tag: $TURACO_IMAGE_TAG"
 
 # ---------------------------------------------------------------- database check
-if [ "$DRY" = 0 ] && [ "$SKIP_CHECKS" = 0 ] && [ -n "$DB_PASSWORD" ]; then
-  say "Datenbank-Anmeldung prüfen ($DB_USER@$DB_HOST:$DB_PORT/$DB_NAME) ..."
-  PGPASSWORD="$DB_PASSWORD" docker run --rm ${CHECK_NETWORK:+--network "$CHECK_NETWORK"} -e PGPASSWORD \
-    postgres:18.6-alpine psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -Atc 'select 1' >/dev/null \
-    || die "Anmeldung an der Datenbank fehlgeschlagen (Meldung oben). Nichts geändert; mit --skip-checks überspringbar."
-fi
+db_check || die "Anmeldung an der Datenbank fehlgeschlagen (Meldung oben). Nichts geändert; mit --skip-checks überspringbar."
 
 # ---------------------------------------------------------------- env file
-[ -z "$ADMIN_PASSWORD" ] || AUTH_EMERGENCY_LOGIN_ENABLED=true
+# Only a run that creates the account may switch the emergency sign-in on.
+[ -z "$ADMIN_PASSWORD" ] || [ "$NO_DEPLOY" = 1 ] || AUTH_EMERGENCY_LOGIN_ENABLED=true
 TARGET="$ENV_FILE"; [ "$DRY" = 0 ] || TARGET="$(mktemp -d)/.env"
 write_env() {
   local tmp k line key
@@ -258,7 +299,7 @@ create_secret() { # name value
 create_secret "$DB_PASSWORD_SECRET" "$DB_PASSWORD"
 [ -z "$LDAP_URL" ] || create_secret "$LDAP_PASSWORD_SECRET" "$LDAP_BIND_PASSWORD"
 [ -z "$SMTP_USERNAME" ] || create_secret "$SMTP_PASSWORD_SECRET" "$SMTP_PASSWORD"
-[ "$NO_DEPLOY" = 0 ] || { say "--no-deploy: Env-Datei und Secrets sind bereit."; exit 0; }
+[ "$NO_DEPLOY" = 0 ] || { say "--no-deploy: Env-Datei und Secrets sind bereit."; [ -z "$ADMIN_PASSWORD" ] || say "Das Notfallkonto wird erst beim Ausrollen angelegt: setup.sh ohne --no-deploy mit --reconfigure."; exit 0; }
 
 # ---------------------------------------------------------------- deploy
 say "Datenbank migrieren und ausrollen ..."
@@ -286,7 +327,7 @@ if [ -n "$ADMIN_PASSWORD" ]; then
   elif [[ "$out" == *"already exists"* ]]; then
     ADMIN_NOTE="Notfallkonto '$ADMIN_LOGIN' gab es schon; unverändert (Passwort ändern: turaco-admin emergency set-password)."
   else
-    die "Notfallkonto nicht angelegt: $out"
+    die "Notfallkonto nicht angelegt (nachholen: setup.sh --reconfigure): $out"
   fi
 fi
 
@@ -301,5 +342,6 @@ say ""
 [ -z "$ADMIN_NOTE" ] || say "$ADMIN_NOTE"
 [ -n "$LDAP_URL" ] && say "Verzeichnis: nach dem ersten Abgleich den ersten Administrator festlegen (docs/BETRIEB.md)."
 say "Nächste Schritte: TLS-Proxy auf Port $WEB_PORT zeigen lassen${PUBLIC_BASE_URL:+ ($PUBLIC_BASE_URL)}; Sicherung einrichten (scripts/backup-db.sh); Updates mit deploy/swarm/update.sh."
+warn_sign_in
 [ "$ok" = 1 ] || die "Die Weboberfläche antwortet noch nicht auf Port $WEB_PORT: docker service ps ${TURACO_STACK}_web; docker service logs ${TURACO_STACK}_backend"
 say "Fertig: Turaco läuft auf Port $WEB_PORT."

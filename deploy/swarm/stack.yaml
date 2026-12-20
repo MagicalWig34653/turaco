@@ -16,6 +16,7 @@ x-env: &env
   DB_PORT: ${DB_PORT:-5432}
   DB_NAME: ${DB_NAME:-turaco}
   DB_USER: ${DB_USER:-turaco}
+  DB_SSLMODE: ${DB_SSLMODE:-prefer}
   DB_PASSWORD_FILE: /run/secrets/db_password
   LOG_LEVEL: ${LOG_LEVEL:-info}
   TENANT_ID: ${TENANT_ID:-default}
