@@ -11,6 +11,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/organization/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/authentication"
 )
 
 // entraProviderPrefix marks the External Identities of Microsoft Entra tenants (`entra:<tenant id>`).
@@ -153,7 +154,7 @@ func (r *Repository) UnlinkEntraIdentity(ctx context.Context, c application.Call
 		if err != nil {
 			return fmt.Errorf("delete entra identity: %w", err)
 		}
-		tag, err := tx.Exec(ctx, `UPDATE platform.sessions SET revoked_at = now() WHERE user_id = $1::uuid AND auth_method = 'entra' AND revoked_at IS NULL`, userID)
+		revoked, err := authentication.RevokeUserSessionsByMethod(ctx, tx, userID, "entra", "entra_identity_unlinked", c.Actor, c.CorrelationID, time.Now())
 		if err != nil {
 			return fmt.Errorf("revoke entra sessions: %w", err)
 		}
@@ -164,7 +165,7 @@ func (r *Repository) UnlinkEntraIdentity(ctx context.Context, c application.Call
 			return fmt.Errorf("reload user: %w", err)
 		}
 		return r.record(ctx, tx, c, "organization.external_identity.unlinked", "user", userID, nil, map[string]any{"version": out.User.Version},
-			map[string]any{"providerKey": providerKey, "via": "administrator", "subjectSuffix": suffix(subject, 4), "sessionsRevoked": tag.RowsAffected()})
+			map[string]any{"providerKey": providerKey, "via": "administrator", "subjectSuffix": suffix(subject, 4), "sessionsRevoked": revoked})
 	})
 	if err != nil {
 		return application.EntraLinkResult{}, finishEntra(err, "unlink entra identity")

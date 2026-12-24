@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/authentication"
 )
 
 // Errors of the Entra identity link operations (ADR-0035). The identity key is provider `entra:<tenant id>` and the
@@ -94,7 +96,7 @@ func (r *Repository) UnlinkExternalIdentity(ctx context.Context, actor audit.Act
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE platform.sessions SET revoked_at = now() WHERE user_id = $1::uuid AND auth_method = 'entra' AND revoked_at IS NULL`, userID); err != nil {
+		if _, err := authentication.RevokeUserSessionsByMethod(ctx, tx, userID, "entra", "entra_identity_unlinked", actor, correlationID, time.Now()); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, audit.Change{
