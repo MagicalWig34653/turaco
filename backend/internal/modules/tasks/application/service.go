@@ -333,6 +333,7 @@ func (s *Service) MyWork(ctx context.Context, p Principal, page Page) (Result[Ta
 		return Result[TaskView]{}, err
 	}
 	m := a.mine()
+	m.NoOwn = !(p.Work || p.ViewAll || p.Manage) // a Location-scoped holding alone does not reveal assigned tasks
 	return s.list(ctx, ListQuery{
 		Statuses: []string{StatusOpen, StatusInProgress, StatusBlocked}, Mine: &m, Page: page.Normalize(),
 	})

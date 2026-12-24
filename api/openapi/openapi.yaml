@@ -7937,7 +7937,7 @@ paths:
     get:
       operationId: getMyWork
       summary: List my work.
-      description: "Requires `tasks.view`, `tasks.manage` or `tasks.work`. The caller's unfinished (open, in progress, blocked) tasks assigned to the caller or one of its Teams, in the shared task order."
+      description: "Requires `tasks.view`, `tasks.manage` or `tasks.work`. The caller's unfinished (open, in progress, blocked) tasks assigned to the caller or one of its Teams, in the shared task order. Assigned tasks are returned only with `tasks.work` or a global `tasks.view`/`tasks.manage`; a Location-scoped holding alone returns an empty list."
       security:
         - sessionAuth: []
       parameters:
