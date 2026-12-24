@@ -46,7 +46,8 @@ type statusState struct {
 // Only users currently in From (and, when FromSource is set, with that
 // source) and whose directory enablement equals DirectoryEnabled are changed.
 // DirectoryEnabled is true for users with at least one enabled, non-deleted
-// external identity.
+// directory identity. A sign-in link (entra:<tenant>) is not a directory
+// identity: no directory run ever updates it.
 type statusTransition struct {
 	From             string
 	FromSource       string // empty: any source
@@ -84,11 +85,12 @@ func changeUserStatus(ctx context.Context, tx pgx.Tx, ids []string, t statusTran
 			SELECT u.id, u.status_source AS prev_source FROM organization.users u
 			WHERE u.id = ANY($1::uuid[]) AND u.status = $2 AND ($3 = '' OR u.status_source = $3)
 			  AND EXISTS (SELECT 1 FROM organization.external_identities e
-			              WHERE e.user_id = u.id AND e.enabled AND e.deleted_observed_at IS NULL) = $4
+			              WHERE e.user_id = u.id AND e.enabled AND e.deleted_observed_at IS NULL
+			                AND e.provider_key NOT LIKE $8) = $4
 			FOR UPDATE OF u)
 		UPDATE organization.users u SET status = $5, status_source = $6, updated_at = $7
 		FROM c WHERE u.id = c.id RETURNING u.id::text, c.prev_source`,
-		ids, t.From, t.FromSource, t.DirectoryEnabled, t.To, t.ToSource, c.At)
+		ids, t.From, t.FromSource, t.DirectoryEnabled, t.To, t.ToSource, c.At, entraProviderPrefix+"%")
 	if err != nil {
 		return nil, fmt.Errorf("change user status: %w", err)
 	}

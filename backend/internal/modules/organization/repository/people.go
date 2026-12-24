@@ -526,7 +526,11 @@ func (r *Repository) changeStatusTx(ctx context.Context, tx pgx.Tx, c applicatio
 			if before.Origin == application.OriginDirectory {
 				var enabled bool
 				if err := tx.QueryRow(ctx, `
-					SELECT EXISTS (SELECT 1 FROM organization.external_identities WHERE user_id = $1::uuid AND enabled AND deleted_observed_at IS NULL)`, id).Scan(&enabled); err != nil {
+					SELECT EXISTS (SELECT 1 FROM organization.external_identities e
+						WHERE e.user_id = $1::uuid AND e.enabled AND e.deleted_observed_at IS NULL
+						  -- A sign-in link counts only for a User without any directory identity.
+						  AND (e.provider_key NOT LIKE $2 OR NOT EXISTS (SELECT 1 FROM organization.external_identities d
+						       WHERE d.user_id = e.user_id AND d.provider_key NOT LIKE $2)))`, id, entraProviderPrefix+"%").Scan(&enabled); err != nil {
 					return fmt.Errorf("check directory identity: %w", err)
 				}
 				if !enabled {

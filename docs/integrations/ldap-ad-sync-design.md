@@ -61,7 +61,7 @@ turaco-worker
       - Writes run in savepoint-guarded batches; a concurrent unique-email violation becomes an `email_in_use` conflict for that account instead of failing the run.
    2. **User sweep safeguard.** `active_before` = this provider's identities with `enabled AND deleted_observed_at IS NULL`; `missing` = how many of those are absent from the snapshot. Explicit disables are not counted and are always applied. If `missing > 5` and `missing * 100 > LDAP_SYNC_MAX_MISSING_PERCENT * active_before`, the user sweep is withheld.
    3. **Not observed** (unless withheld). Set `enabled = false, deleted_observed_at = observed_at` on this provider's non-deleted identities missing from the snapshot.
-   4. **Status.** For every User touched by steps 1–3, apply the status rule below through the single repository status operation (sets `status_source`, audits `organization.user.status_changed` with before/after `{status, statusSource}`).
+   4. **Status.** Apply the status rule below (deactivation to every known User of this provider, changed or not; reactivation to the Users touched by steps 1–3) through the single repository status operation (sets `status_source`, audits `organization.user.status_changed` with before/after `{status, statusSource}`).
    5. **Managers.** Map the snapshot's external IDs to user IDs and set `manager_user_id`. A manager ID that cannot be mapped (skipped account) or `ManagerUnresolved` sets null and records `manager_unresolved`. A self-reference is set to null.
    6. **Groups.** Upsert by `(provider_key, external_id)`, setting `display_name`, `description`, `last_observed_at = observed_at` and `deleted_observed_at = NULL` (`first_observed_at` only on insert). The same safeguard applies to groups (`groups_before` = non-deleted provider groups, `missing` = those absent); unless withheld, missing groups get `deleted_observed_at = observed_at`.
    7. **Memberships and nesting**, for each observed group: bump `last_observed_at` on open rows still present, close open rows no longer present (`observed_until = observed_at`), insert new open rows. Open rows of groups marked deleted are closed; rows of groups whose sweep was withheld are left untouched. Member IDs not mapped to a User or group count as `unresolvedMembers`.
@@ -69,7 +69,7 @@ turaco-worker
    9. **Revoke sessions** of every User that left `active` (`authentication.RevokeUserSessions`, reason `user_deactivated`, actor `directory-sync`, audited per session). This is done last to keep session rows locked as briefly as possible; it is still in the same transaction, so a later reactivation never revives an old session.
    10. Finish the run, in the same transaction, as `succeeded`, or as `sweep_withheld` (audit `organization.directory_sync.sweep_withheld`, Error log) when a sweep was withheld. `sweep_withheld` is not an error: the job completes and the next scheduled run re-evaluates.
 
-**Status rule.** A User with at least one enabled, non-deleted external identity is "directory-enabled". See also [User status](../domain/state-machines.md#user-status).
+**Status rule.** A User with at least one enabled, non-deleted directory identity is "directory-enabled". A Microsoft Entra sign-in link (`entra:<tenant>`) is not a directory identity and never counts. See also [User status](../domain/state-machines.md#user-status).
 
 | Current status | Directory-enabled | Not directory-enabled |
 | --- | --- | --- |

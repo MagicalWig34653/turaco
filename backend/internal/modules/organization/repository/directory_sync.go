@@ -826,9 +826,11 @@ func (a *syncApply) sweepNotObserved(ctx context.Context) error {
 	return rows.Err()
 }
 
-// applyStatus applies the status rule to every user touched by the user pass
-// or the sweep through changeUserStatus. Sessions of users that leave active
-// are revoked at the end of the transaction.
+// applyStatus applies the status rule through changeUserStatus. Deactivation
+// covers every known user of this provider, changed or not, so an unchanged
+// directory entry cannot keep a user active against the rule; activation covers
+// the users touched by the user pass or the sweep. Sessions of users that leave
+// active are revoked at the end of the transaction.
 func (a *syncApply) applyStatus(ctx context.Context) error {
 	touched := make([]string, 0, len(a.changes))
 	for id, c := range a.changes {
@@ -836,12 +838,14 @@ func (a *syncApply) applyStatus(ctx context.Context) error {
 			touched = append(touched, id)
 		}
 	}
-	if len(touched) == 0 {
-		return nil
-	}
 	sort.Strings(touched)
+	known := make([]string, 0, len(a.identities))
+	for _, row := range a.identities {
+		known = append(known, row.userID)
+	}
+	sort.Strings(known)
 	sc := statusChangeContext{Metadata: syncMetadata(a.in.ProviderKey, a.in.RunID), CorrelationID: a.in.RunID, At: a.observed}
-	deactivated, err := changeUserStatus(ctx, a.tx, touched, statusTransition{
+	deactivated, err := changeUserStatus(ctx, a.tx, known, statusTransition{
 		From: statusActive, To: statusInactive, ToSource: statusSourceDirectory, DirectoryEnabled: false}, sc)
 	if err != nil {
 		return fmt.Errorf("apply sync: deactivate users: %w", err)
