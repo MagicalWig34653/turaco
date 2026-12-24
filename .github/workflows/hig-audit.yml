@@ -1,0 +1,81 @@
+name: HIG audit screenshots
+
+# Evidence branch only: renders every screen of the web UI for a HIG review. Never merged.
+on:
+  push:
+    branches: [brain/hig-audit-turaco]
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_USER: turaco
+          POSTGRES_PASSWORD: turaco-ci
+          POSTGRES_DB: turaco
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U turaco -d turaco"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgres://turaco:turaco-ci@localhost:5432/turaco?sslmode=disable
+      APP_ENV: development
+      HTTP_ADDR: ':8080'
+      SESSION_COOKIE_SECURE: 'false'
+      AUTH_EMERGENCY_LOGIN_ENABLED: 'true'
+      AUTH_LOCAL_LOGIN_ENABLED: 'true'
+      PRESENCE_ENABLED: 'true'
+      AI_ENABLED: 'true'
+      AI_MCP_ENABLED: 'true'
+      REMOTE_ACCESS_PROVIDERS: rustdesk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: .go-version
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Install dependencies
+        run: |
+          ./scripts/ci-install.sh
+          cd frontend && npx playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/axe" axe-core@4.11.0
+      - name: Start API and web UI
+        run: |
+          go run ./backend/cmd/turaco-migrate
+          admin() { go run ./backend/cmd/turaco-admin "$@"; }
+          printf '%s' turaco-dev-password | admin emergency create --login devadmin --display-name "Development Admin" --password-stdin
+          admin emergency enable --login devadmin
+          id=$(PGPASSWORD=turaco-ci psql -h localhost -U turaco -d turaco -tAc "SELECT id FROM organization.users WHERE display_name = 'Development Admin' LIMIT 1")
+          admin role grant --role platform-administrator --user "$id"
+          go build -o "$RUNNER_TEMP/api" ./backend/cmd/turaco-api
+          nohup "$RUNNER_TEMP/api" >"$RUNNER_TEMP/api.log" 2>&1 &
+          (cd frontend && nohup npx vite --host 127.0.0.1 --port 5173 --strictPort >"$RUNNER_TEMP/web.log" 2>&1 &)
+          timeout 60 sh -c 'until curl -sf http://127.0.0.1:5173/ >/dev/null && curl -s http://127.0.0.1:8080/api/v1/auth/methods >/dev/null; do sleep 1; done'
+      - name: Capture empty installation
+        run: AXE_PATH="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" PASS=empty node tools/hig-audit/capture.mjs
+      - name: Seed simulation
+        run: |
+          go run ./backend/cmd/turaco-admin demo seed
+          go run ./backend/cmd/turaco-admin demo seed-hospital
+      - name: Capture filled installation
+        run: AXE_PATH="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" PASS=full node tools/hig-audit/capture.mjs
+      - name: API log tail
+        if: always()
+        run: tail -n 40 "$RUNNER_TEMP/api.log"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: hig-shots
+          path: hig-shots
+          retention-days: 14
