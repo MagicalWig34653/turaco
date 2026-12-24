@@ -207,8 +207,18 @@ func TestTasksScopedHolderWithoutWorkSeesNoAssignedTasks(t *testing.T) {
 			t.Error("legacy list shows an assigned task to a holder without tasks.work")
 		}
 	}
+	mine, err := s.svc.MyWork(ctx, p, tasksapp.Page{Limit: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(mine.Items) != 0 {
+		t.Errorf("my work shows assigned tasks to a holder without tasks.work: %d", len(mine.Items))
+	}
 	// With tasks.work the same task is visible everywhere.
 	p.Work = true
+	if mine, err := s.svc.MyWork(ctx, p, tasksapp.Page{Limit: 20}); err != nil || len(mine.Items) != 1 {
+		t.Errorf("my work with tasks.work: %d %v", len(mine.Items), err)
+	}
 	if _, err := s.svc.Get(ctx, p, id); err != nil {
 		t.Errorf("detail with tasks.work: %v", err)
 	}
