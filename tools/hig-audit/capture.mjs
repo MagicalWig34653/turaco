@@ -198,23 +198,31 @@ async function matrix(state, user, list, combos, options = {}) {
 
 const all = [[1280, 'light'], [390, 'light'], [820, 'light'], [1280, 'dark'], [390, 'dark'], [820, 'dark']];
 
-if (pass === 'empty') {
-  await matrix('empty', admin, statics, [[1280, 'light'], [390, 'light'], [1280, 'dark'], [390, 'dark']], { axe: false });
-} else {
-  await matrix('full', admin, statics, [all[0]], { axe: true });
-  // Detail ids that no list links to from the first pass: follow the detail pages once more.
-  {
-    const ctx = await newContext(1280, 'light', admin);
-    const page = await ctx.newPage();
-    for (const path of Object.values(report.ids)) {
-      await visit(page, path);
-      await collectIds(page);
-    }
-    await ctx.close();
-  }
-  await matrix('full', admin, details, [all[0]], { axe: true });
-  await matrix('full', admin, [...statics, ...details], all.slice(1), { axe: true });
+const shard = process.env.SHARD ?? 'desktop';
+const combos = { desktop: [all[0], all[3]], mobile: [all[1], all[4]], tablet: [all[2], all[5]] };
 
+async function discover() {
+  const ctx = await newContext(1280, 'light', admin);
+  const page = await ctx.newPage();
+  for (const route of statics) {
+    await visit(page, route.pattern);
+    await collectIds(page);
+  }
+  // Detail pages link to further detail pages: follow them once.
+  for (const path of Object.values(report.ids)) {
+    await visit(page, path);
+    await collectIds(page);
+  }
+  await ctx.close();
+}
+
+if (pass === 'empty') {
+  await matrix('empty', admin, statics, [[1280, 'light'], [390, 'light'], [1280, 'dark'], [390, 'dark']]);
+} else if (combos[shard]) {
+  await discover();
+  await matrix('full', admin, [...statics, ...details], combos[shard], { axe: true });
+} else {
+  await discover();
   const reads = /\/api\/v1\/(?!auth\/|modules\/status|ai\/status|presence\/status)/;
   const failing = (page) =>
     page.route(reads, (route) =>

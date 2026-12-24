@@ -12,6 +12,10 @@ jobs:
   capture:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [desktop, mobile, tablet, states]
     services:
       postgres:
         image: postgres:18.6-alpine
@@ -67,19 +71,20 @@ jobs:
           (cd frontend && nohup npx vite --host 127.0.0.1 --port 5173 --strictPort >"$RUNNER_TEMP/web.log" 2>&1 &)
           timeout 60 sh -c 'until curl -sf http://127.0.0.1:5173/ >/dev/null && curl -s http://127.0.0.1:8080/api/v1/auth/methods >/dev/null; do sleep 1; done'
       - name: Capture empty installation
+        if: matrix.shard == 'desktop'
         run: AXE_PATH="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" PASS=empty node tools/hig-audit/capture.mjs
       - name: Seed simulation
         run: |
           go run ./backend/cmd/turaco-admin demo seed
           go run ./backend/cmd/turaco-admin demo seed-hospital
       - name: Capture filled installation
-        run: AXE_PATH="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" PASS=full node tools/hig-audit/capture.mjs
+        run: AXE_PATH="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" SHARD=${{ matrix.shard }} PASS=full node tools/hig-audit/capture.mjs
       - name: API log tail
         if: always()
         run: tail -n 40 "$RUNNER_TEMP/api.log"
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: hig-shots
+          name: hig-shots-${{ matrix.shard }}
           path: hig-shots
           retention-days: 14
