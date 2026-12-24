@@ -282,6 +282,23 @@ func isLockTimeout(err error) bool {
 // later reactivation does not revive old sessions. It returns the number
 // revoked.
 func RevokeUserSessions(ctx context.Context, tx pgx.Tx, userID, reason string, actor audit.Actor, correlationID string, now time.Time) (int, error) {
+	return revokeSessions(ctx, tx, userID, "", reason, actor, correlationID, now)
+}
+
+// RevokeUserSessionsByMethod is RevokeUserSessions limited to the sessions of
+// one sign-in method, for changes that only take that method away (such as
+// removing an identity link). The revocation hooks still run: access granted
+// from a session, such as MCP grants, does not record the method and ends
+// entirely.
+func RevokeUserSessionsByMethod(ctx context.Context, tx pgx.Tx, userID, authMethod, reason string, actor audit.Actor, correlationID string, now time.Time) (int, error) {
+	if authMethod == "" {
+		return 0, errors.New("revoke user sessions: auth method is required")
+	}
+	return revokeSessions(ctx, tx, userID, authMethod, reason, actor, correlationID, now)
+}
+
+// revokeSessions implements both; an empty authMethod means every method.
+func revokeSessions(ctx context.Context, tx pgx.Tx, userID, authMethod, reason string, actor audit.Actor, correlationID string, now time.Time) (int, error) {
 	if !uuidPattern.MatchString(userID) {
 		return 0, errors.New("revoke user sessions: user id must be a UUID")
 	}
@@ -294,8 +311,8 @@ func RevokeUserSessions(ctx context.Context, tx pgx.Tx, userID, reason string, a
 	now = now.UTC().Truncate(time.Microsecond)
 	rows, err := tx.Query(ctx, `
 		UPDATE platform.sessions SET revoked_at = $2
-		WHERE user_id = $1 AND revoked_at IS NULL
-		RETURNING id::text, auth_method`, userID, now)
+		WHERE user_id = $1 AND revoked_at IS NULL AND ($3 = '' OR auth_method = $3)
+		RETURNING id::text, auth_method`, userID, now, authMethod)
 	if err != nil {
 		return 0, fmt.Errorf("revoke user sessions: %w", err)
 	}
