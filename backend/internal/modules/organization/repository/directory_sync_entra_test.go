@@ -142,8 +142,13 @@ func TestReactivateDirectoryUserIgnoresEntraLink(t *testing.T) {
 		return err
 	}
 	identity := func(id, provider string, enabled bool) {
-		f.exec(`INSERT INTO organization.external_identities(user_id, provider_key, external_subject, enabled) VALUES ($1::uuid, $2, $3, $4)`,
-			`DELETE FROM organization.external_identities WHERE external_subject = $3 AND user_id = $1::uuid AND provider_key = $2`, id, provider, id, enabled)
+		if _, err := f.pool.Exec(ctx, `INSERT INTO organization.external_identities(user_id, provider_key, external_subject, enabled) VALUES ($1::uuid, $2, $3, $4)`,
+			id, provider, id, enabled); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = f.pool.Exec(ctx, `DELETE FROM organization.external_identities WHERE user_id = $1::uuid`, id)
+		})
 	}
 
 	// Disabled in the directory: the Entra link must not allow a reactivation.

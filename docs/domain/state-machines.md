@@ -8,12 +8,12 @@ State represents business meaning. Independent concerns have independent state d
 `active | inactive | departed | external | unknown`, with `status_source` (`platform` | `directory`) recording which side last set the status.
 
 Implemented transitions (F1 slice 3, directory sync only; see the [sync design](../integrations/ldap-ad-sync-design.md#5-sync-algorithm)):
-- `active → inactive` when the User has no enabled, still-observed directory identity; sets `status_source = directory`.
+- `active → inactive` when the User has no enabled, still-observed directory identity (a Microsoft Entra sign-in link is not one); sets `status_source = directory`.
 - `inactive → active` only when `status_source = directory` and a directory identity is enabled again.
 - Sync never sets or leaves `departed`, `external` or `unknown`, and never reactivates an `inactive` User whose `status_source` is `platform`.
 
 Platform operations (F14, `ChangeStatus`; see [F14](../product/f14-administration-design.md)), all with `expectedVersion`, a closed reason code, the dominance rule and `status_source = platform`:
-- `deactivate`: `active → inactive`; `mark_departed`: `active|inactive → departed`; `reactivate`: `inactive|departed → active` (refused while a directory-origin User's identity is disabled).
+- `deactivate`: `active → inactive`; `mark_departed`: `active|inactive → departed`; `reactivate`: `inactive|departed → active` (refused while a directory-origin User's directory identity is disabled; an Entra sign-in link counts only for a User without any directory identity).
 - Refused for the emergency account, for the actor's own account and when the last active platform administrator would leave `active`.
 - Audit: `organization.user.deactivated|departed|reactivated`; events `UserDeactivated|UserDeparted`. Open invitation and reset tokens end with the status change.
 
