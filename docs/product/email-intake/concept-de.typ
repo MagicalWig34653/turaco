@@ -19,21 +19,26 @@ Konzept für Turaco, Stand 25.12.2026. *Noch nichts gebaut*; die Bilder zeigen d
 #table(columns: (8mm, 1fr, 1.45fr),
   [*1*], [Anna mailt an it-hilfe\@klinik.example], [Betreff wird Titel, Text wird Beschreibung, Anhänge hängen am Ticket.],
   [*2*], [Turaco prüft den Absender], [Die Adresse gehört zu einem aktiven Konto *und* der Mailserver bestätigt, dass die Mail echt ist.],
-  [*3*], [Ticket entsteht], [Anna ist „Gemeldet von“. Die vorhandenen Verteilregeln wählen die Warteschlange. Anna bekommt eine Bestätigung mit Ticketnummer.],
+  [*3*], [Ticket entsteht], [Anna ist „Gemeldet von“. Die vorhandenen Routing-Regeln wählen die Warteschlange. Anna bekommt eine Bestätigung mit Ticketnummer.],
   [*4*], [IT antwortet in Turaco wie immer], [Anna bekommt die Antwort per Mail und antwortet einfach auf diese Mail.],
-  [*5*], [Alles andere], [Wartet unter „E-Mail zur Prüfung“, bis jemand aus der IT entscheidet.],
+  [*5*], [Alles andere], [Wartet unter „E-Mail zur Prüfung“; die IT wird benachrichtigt und entscheidet.],
 )
 
-== Was du entscheiden sollst (Seite 8)
+== Was du entscheiden sollst (Seite 10)
 *1.* Bauen wir das? #h(6mm) *2.* Was passiert mit unbekannten Absendern? #h(6mm) *3.* Steht die Antwort der IT in der Mail?
 
 == Ehrliche Grenze
-Wer nicht in Windows hineinkommt, kommt oft auch nicht an sein Firmenpostfach. Es hilft dann die Mail vom Handy. Kommt sie von einer privaten Adresse, landet sie in der Prüfung und die IT ordnet sie der Person zu. Ohne jedes Mailgerät bleibt nur das Telefon.
+Wer nicht in Windows hineinkommt, kommt oft auch nicht an sein Firmenpostfach. Es hilft dann die Mail vom Handy. Kommt sie von einer privaten Adresse, landet sie in der Prüfung; die IT ordnet sie der Person zu und kann die Antworten auch dorthin schicken (Seite 7). Ohne jedes Mailgerät bleibt nur das Telefon.
 
 #pagebreak()
-= Einrichtung: Verwaltung › Tickets per E-Mail
-#check[Reichen diese Angaben und diese zwei Schalter, oder fehlt dir eine Einstellung? Ausgeschaltet ist es, bis jemand hier einschaltet.]
+= Einrichtung: Administration › Tickets per E-Mail
+#check[Reichen diese Angaben und Regeln, oder fehlt dir eine Einstellung? Postfach und Regeln werden getrennt gespeichert. Ausgeschaltet ist es, bis jemand hier einschaltet.]
 #shot("images/setup.png")
+
+#pagebreak()
+= Wenn die Verbindung nicht klappt
+#check[Versteht man, was los ist und was zu tun ist? Hier mit der Anmeldung „Benutzer und Passwort“. Dieselbe Meldung erscheint bei „Verbindung prüfen“.]
+#shot("images/connection-failed.png", height: 135mm)
 
 #pagebreak()
 = Ein Ticket aus einer Mail
@@ -49,7 +54,7 @@ Wer nicht in Windows hineinkommt, kommt oft auch nicht an sein Firmenpostfach. E
   [
     #check[Das Foto aus der Mail liegt im vorhandenen Kasten „Anhänge“ am Ticket, nach der Virenprüfung.]
     #shot("images/ticket-attachments.png", height: 112mm)
-    Übernommen wird, was auch beim Hochladen erlaubt ist (Bilder, PDF, Office, Text, ZIP, bis 25 MB je Datei). Anderes wird weggelassen; das Ticket nennt den Dateinamen. Kleine Logos aus Signaturen werden übersprungen. Ohne eingerichteten Dateispeicher mit Virenscanner werden keine Anhänge übernommen, und das Ticket sagt es.
+    Übernommen wird, was auch beim Hochladen erlaubt ist (ab Werk Bilder, PDF, Office und Text, bis 25 MB je Datei; ZIP nur, wenn die IT es eigens freigibt). Anderes wird weggelassen; das Ticket nennt den Dateinamen. Kleine Logos aus Signaturen werden übersprungen. Ohne eingerichteten Dateispeicher mit Virenscanner werden keine Anhänge übernommen, und das Ticket sagt es.
   ],
   [
     #check[Dasselbe Ticket am Handy, dunkle Darstellung.]
@@ -59,14 +64,26 @@ Wer nicht in Windows hineinkommt, kommt oft auch nicht an sein Firmenpostfach. E
 
 #pagebreak()
 = Was nicht von selbst ein Ticket wird: „E-Mail zur Prüfung“
-#check[Sind die drei Knöpfe das, was die IT braucht? „Als Ticket anlegen“ fragt nach der Person, „Verwerfen“ fragt nach. Bei „Echtheit nicht bestätigt“ ist bewusst kein Knopf hervorgehoben.]
-#shot("images/held.png")
+#check[Sind die drei Knöpfe das, was die IT braucht? Bei „Echtheit nicht bestätigt“ ist bewusst kein Knopf hervorgehoben. „Verwerfen“ fragt vorher nach.]
+#shot("images/held.png", height: 112mm)
+*So erfährt die IT davon:* Alle, die alle Tickets bearbeiten dürfen, bekommen eine Benachrichtigung in Turaco, sobald eine Mail wartet (mehrere kurz nacheinander gebündelt), und eine Erinnerung drei Tage vor dem Löschen. Am Menüpunkt steht die Zahl, an jeder Mail die restliche Zeit. Nach 14 Tagen löscht Turaco die Mail; im Postfach liegt sie noch im Ordner „Turaco/Erledigt“, solange die IT ihn aufbewahrt.
+
+#pagebreak()
+= Wenn jemand von einer privaten Adresse schreibt
+#check[Ist das der richtige Weg für Peter, der nicht an sein Firmenpostfach kommt? Der Haken ist aus, bis jemand aus der IT ihn bewusst setzt.]
+#grid(columns: (1fr, 0.82fr), gutter: 8mm, align: top,
+  [#align(center)[„Als Ticket anlegen“] #shot("images/dialog-create.png", height: 86mm)],
+  [#align(center)[Im Ticket: wohin die Antwort geht] #shot("images/ticket-private-reply.png", height: 100mm)],
+)
+- *Mit Haken:* Ticketnummer und Antworten gehen an die Firmenadresse *und* an die private. *Ohne Haken:* nur an die Firmenadresse; die IT ruft an.
+- *Folgemails von privat* hängen sich an genau dieses Ticket, wenn sie darauf antworten (oder die Nummer nennen) und der Mailanbieter ihre Echtheit bestätigt. Sonst, und bei jedem neuen Anliegen: wieder Prüfung. Die private Adresse wird nicht mit dem Konto verknüpft.
+- *Datenschutz:* Antworttexte liegen dann bei einem fremden Mailanbieter, also nichts Vertrauliches und keine Patientendaten hineinschreiben. Die Adresse steht nur an diesem Ticket, lässt sich dort entfernen und wird beim Schließen gelöscht.
 
 #pagebreak()
 = Die schwierigen Fälle
 #table(columns: (50mm, 1fr),
   [*Fall*], [*Was Turaco tut*],
-  [Unbekannter Absender], [Kommt in die Prüfung, *keine* automatische Antwort (sonst antwortet Turaco auch Werbung und Betrügern). Externe Dienstleister-Konten legen auch heute keine Tickets an; ihre Mails landen ebenfalls dort.],
+  [Unbekannter Absender], [Kommt in die Prüfung, die IT wird benachrichtigt, *keine* automatische Antwort (sonst antwortet Turaco auch Werbung und Betrügern). Externe Dienstleister-Konten legen auch heute keine Tickets an; ihre Mails landen ebenfalls dort.],
   [Gefälschter Absender], [Eine Absenderzeile kann jeder hinschreiben. Von selbst verarbeitet wird nur, was der eigene Mailserver als echt markiert hat. Sonst Prüfung. Eine Mail kann nie mehr als „melden“ und „antworten“: keine Priorität, kein Status, kein Passwort, keine Befehle.],
   [Antwort zum Ticket], [Erkannt an der Mail, auf die geantwortet wird, oder an der Ticketnummer im Betreff. Angehängt nur, wenn die Person selbst am Ticket beteiligt ist; die Nummer allein genügt nicht.],
   [IT-Mitarbeiter antwortet per Mail], [Wird *interne Notiz*, nie eine Antwort an die meldende Person. So rutscht nichts Internes nach außen.],
@@ -74,7 +91,7 @@ Wer nicht in Windows hineinkommt, kommt oft auch nicht an sein Firmenpostfach. E
   [Abwesenheitsnotiz, Unzustellbar-Meldung, Verteiler, Rundbrief], [Werden an ihren Kennzeichen erkannt, gezählt und verworfen. Nie ein Ticket, nie eine Antwort.],
   [Mail-Schleife], [Turaco kennzeichnet eigene Mails als automatisch, verarbeitet Mails von sich selbst nicht und nimmt höchstens 10 neue Tickets je Absender und Stunde an; der Rest wartet in der Prüfung.],
   [Dieselbe Mail zweimal], [Jede Mail wird nur einmal verarbeitet, auch nach einem Neustart.],
-  [Postfach nicht erreichbar], [Die Einrichtungsseite und die vorhandene Zustandsseite zeigen den Fehler; Mails bleiben im Postfach und werden nachgeholt.],
+  [Postfach nicht erreichbar], [Die Einrichtungsseite und „Plattform-Zustand“ zeigen den Fehler; Mails bleiben im Postfach und werden nachgeholt.],
 )
 
 #pagebreak()
@@ -82,21 +99,22 @@ Wer nicht in Windows hineinkommt, kommt oft auch nicht an sein Firmenpostfach. E
 #grid(columns: (1fr, 1fr), gutter: 10mm,
   [
     == Wer darf was
-    - Einrichten und ein-/ausschalten: nur Verwaltung, mit eigenem Recht; wird protokolliert.
+    - Einrichten und ein-/ausschalten: nur die Administration, mit eigenem Recht; wird protokolliert.
     - „E-Mail zur Prüfung“: nur, wer alle Tickets bearbeiten darf. Nur an einem Standort Berechtigte sehen sie nicht, weil eine Mail noch keinen Standort hat.
     - Das Ticket selbst: dieselben Regeln wie jedes andere.
     == Datenschutz
     - Mails können Persönliches enthalten, in einer Klinik auch Patientendaten.
-    - Turaco speichert Ticket und Anhänge, nicht die Rohmail. Nicht zugeordnete Mails werden nach 14 Tagen gelöscht.
+    - Turaco speichert Ticket und Anhänge, nicht die Rohmail. Nicht zugeordnete Mails werden in Turaco nach 14 Tagen gelöscht.
     - Im Protokoll stehen Vorgänge, keine Mailinhalte.
-    - Verarbeitete Mails liegen im Postfach im Ordner „Erledigt“. Wie lange, stellt die IT dort ein (Vorschlag 30 Tage).
+    - Verarbeitete Mails liegen im Postfach im Ordner „Turaco/Erledigt“. Wie lange, stellt die IT dort ein (Vorschlag 30 Tage).
     == KI-Zugang (MCP)
     Alles, was oben geht, geht auch über einen angeschlossenen KI-Helfer, mit denselben Rechten: Status und Prüfliste lesen; anlegen, anhängen, verwerfen, Einstellungen und Ein/Aus vorschlagen. Ausgeführt wird erst, wenn ein Mensch bestätigt. Passwörter sieht er nie.
   ],
   [
     == Was die IT einrichten muss
     + Ein eigenes Postfach, z. B. it-hilfe\@…
-    + Zugang: Bei Microsoft 365 eine App-Anmeldung, per Exchange-Befehl auf *dieses eine* Postfach beschränkt. Sonst Benutzer und Passwort (IMAP, der übliche Abholweg).
+    + Zugang bei Microsoft 365: in Microsoft Entra eine App anlegen, per Exchange-Befehl auf *dieses eine* Postfach beschränken; Verzeichnis-ID und Anwendungs-ID in Turaco eintragen.
+    + Sonst: Benutzername in Turaco eintragen (IMAP, der übliche Abholweg).
     + Passwort bzw. Schlüssel als Datei auf den Turaco-Server legen.
     + E-Mail-Versand von Turaco einrichten, falls noch nicht geschehen.
     + Prüfen, dass der Mailserver die Echtheit markiert (SPF/DKIM/DMARC der eigenen Domäne).
@@ -114,12 +132,12 @@ Wer nicht in Windows hineinkommt, kommt oft auch nicht an sein Firmenpostfach. E
 Alternativen: später; oder nur Antworten per Mail, keine neuen Tickets.
 
 == 2. Unbekannte Absender
-*Empfehlung: In die Prüfung, ohne automatische Antwort.* Die IT sieht die Mail und ordnet sie zu; nichts geht verloren, nichts füllt die Warteschlange.\
+*Empfehlung: In die Prüfung, ohne automatische Antwort.* Die IT wird benachrichtigt und hat 14 Tage, die Mail zuzuordnen; danach löscht Turaco sie. Nichts füllt die Warteschlange.\
 Alternativen: sofort ein Ticket (schnell, aber auch Werbung wird Ticket); oder verwerfen (dann fehlt genau, wer vom privaten Handy schreibt).
 
 == 3. Steht die Antwort der IT in der Mail?
 *Empfehlung: Ja, bei per Mail gemeldeten Tickets.* Sonst kann jemand, der nicht hineinkommt, die Antwort nicht lesen. Interne Notizen gehen nie raus. Heute enthalten die Mails von Turaco nur Titel und Link.\
-Folge: Der Antworttext liegt dann auch in Postfächern. Alternative: nur Link wie heute.
+Folge: Der Antworttext liegt dann auch in Postfächern, bei gesetztem Haken auch bei einem privaten Anbieter (Seite 7). Alternative: nur Link wie heute; dann liest die Antwort nur, wer in Turaco hineinkommt.
 
 == So sähe die Mail an Anna aus (Vorschlag für Entscheidung 3 = Ja)
 #block(stroke: 0.6pt + luma(190), radius: 4pt, inset: 9pt, width: 75%)[
