@@ -165,10 +165,21 @@ const admin = await login('devadmin', 'turaco-dev-password');
   const page = await ctx.newPage();
   await visit(page, '/presence');
   await shoot(page, 'disabled', 1280, 'light', 'presence-module-off');
-  for (const key of ['sla', 'timetracking', 'presence', 'teams', 'ai', 'remoteaccess']) {
-    const status = await page.evaluate(async (k) => (await fetch(`/api/v1/admin/modules/${k}/enable`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, key);
-    report.notes.push(`enable module ${key}: ${status}`);
-  }
+  await page.evaluate(() => (window.__reason = 'initial_setup'));
+  const results = await page.evaluate(async () => {
+    const list = await (await fetch('/api/v1/admin/modules')).json();
+    const out = [];
+    for (const m of list.items.filter((x) => !x.switchOn)) {
+      const res = await fetch(`/api/v1/admin/modules/${m.key}/enable`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedVersion: m.version, reasonCode: window.__reason }),
+      });
+      out.push(`${m.key}: ${res.status} ${res.ok ? '' : await res.text()}`);
+    }
+    return out;
+  });
+  report.notes.push(...results);
   await ctx.close();
 }
 
@@ -207,6 +218,24 @@ async function discover() {
   for (const route of statics) {
     await visit(page, route.pattern);
     await collectIds(page);
+  }
+  const lists = {
+    requestDetail: '/requests', approvalDetail: '/approvals', deviceDetail: '/devices', remoteAccessSessionDetail: '/remote-access/sessions',
+    managementArtifactDetail: '/management-artifacts', softwareVersionDetail: '/software/versions', deploymentDetail: '/deployments',
+    targetSetDetail: '/target-sets', orderDetail: '/procurement/orders', securityAdvisoryDetail: '/security/advisories',
+    securityFindingDetail: '/security/findings', initiativeDetail: '/initiatives', infrastructureRack: '/infrastructure/racks',
+    runbookDetail: '/runbooks', runbookEdit: '/runbooks', recurrenceDetail: '/recurring-tasks', externalPartyDetail: '/external-parties',
+    directorySyncRun: '/directory/sync-runs', taskBoard: '/task-boards', deviceManagementDiff: '/devices',
+    endpointGroupManagement: '/directory-groups', groupManagementDiff: '/directory-groups', endpointUserManagement: '/users',
+  };
+  for (const [id, path] of Object.entries(lists)) {
+    if (report.ids[id]) continue;
+    const first = await page.evaluate(async (p) => {
+      const res = await fetch(`/api/v1${p}`);
+      return res.ok ? (await res.json()).items?.[0]?.id : `status ${res.status}`;
+    }, path);
+    if (/^[0-9a-f-]{36}$/.test(first ?? '')) report.ids[id] = routes.find((r) => r.id === id).pattern.replace(':id', first);
+    else report.notes.push(`no record for ${id}: ${first}`);
   }
   // Detail pages link to further detail pages: follow them once.
   for (const path of Object.values(report.ids)) {
