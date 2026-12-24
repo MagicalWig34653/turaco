@@ -50,6 +50,10 @@ jobs:
           ./scripts/ci-install.sh
           cd frontend && npx playwright install --with-deps chromium
           npm install --prefix "$RUNNER_TEMP/axe" axe-core@4.11.0
+      # AI_ENABLED=true stops the API at startup (side finding of this audit). Work around it on the runner only,
+      # so that the AI screens can be rendered. The repository code is not changed.
+      - name: Runner-only workaround for the AI startup failure
+        run: sed -i 's/inner := t.Handler$/inner := t.Handler; if inner == nil { out[i] = t; continue }/' backend/internal/wiring/ai.go
       - name: Start API and web UI
         run: |
           go run ./backend/cmd/turaco-migrate
