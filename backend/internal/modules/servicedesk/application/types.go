@@ -228,23 +228,12 @@ type Result struct {
 
 // Filter selects tickets.
 type Filter struct {
-	// UserID restricts to tickets the User reported or is affected by (set for "mine").
-	UserID     string
 	Status     string
 	AssigneeID string
 	QueueID    string
 	// OpenOnly hides resolved, closed and cancelled tickets.
 	OpenOnly bool
-	// QueueIDs, together with UserID, widens "mine" to the Tickets of these Queues (a caller who views some Queues).
-	QueueIDs []string
-	// Narrow restricts the result to the Queues in NarrowQueueIDs (ANDed; an empty list matches nothing).
-	Narrow         bool
-	NarrowQueueIDs []string
-	// LocationIDs, together with UserID, also widens "mine" to the Tickets whose affected Location is one of these
-	// (scoped tickets.view or tickets.manage); NarrowLocationIDs does the same for the Narrow restriction.
-	LocationIDs       []string
-	NarrowLocationIDs []string
-	Page              Page
+	Page     Page
 }
 
 // Store is the persistence port. Mutating methods run in the caller's
@@ -259,7 +248,6 @@ type Store interface {
 	// UpdateDeviceTx sets the device and its snapshot (nil clears both) and bumps the version.
 	UpdateDeviceTx(ctx context.Context, tx pgx.Tx, id string, assetID *string, snapshot map[string]any) (Ticket, error)
 	Get(ctx context.Context, id string) (Ticket, error)
-	List(ctx context.Context, f Filter) (Result, error)
 	InsertCommentTx(ctx context.Context, tx pgx.Tx, c Comment) (Comment, error)
 	// CommentByKeyTx returns the comment an idempotent operation created with key, or ok=false.
 	CommentByKeyTx(ctx context.Context, tx pgx.Tx, key string) (c Comment, ok bool, err error)

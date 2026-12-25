@@ -266,18 +266,6 @@ func expand(origin string, direct []Membership, nesting map[string][]string) clo
 	return out
 }
 
-// Groups returns the sorted external ids of every group the direct memberships reach over the nesting edges
-// (the groups themselves and all their ancestors).
-func Groups(direct []Membership, nesting map[string][]string) []string {
-	c := expand(OriginDevice, direct, nesting)
-	out := make([]string, 0, len(c))
-	for g := range c {
-		out = append(out, g)
-	}
-	sort.Strings(out)
-	return out
-}
-
 // Evaluate derives the expected applicability of the artifact whose current assignments are in.Assignments.
 func Evaluate(in Input) Result {
 	dev := in.DeviceClosure

@@ -204,7 +204,7 @@ func TestTasksScopedHolderWithoutWorkSeesNoAssignedTasks(t *testing.T) {
 	}
 	for _, it := range res.Items {
 		if it.ID == id {
-			t.Error("legacy list shows an assigned task to a holder without tasks.work")
+			t.Error("plain list shows an assigned task to a holder without tasks.work")
 		}
 	}
 	mine, err := s.svc.MyWork(ctx, p, tasksapp.Page{Limit: 20})

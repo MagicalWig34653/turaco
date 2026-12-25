@@ -220,6 +220,13 @@ func (h *loginHandler) login(w http.ResponseWriter, r *http.Request) {
 		writeInternal(h.logger, w, r, err)
 		return
 	}
+	// The sign-in form posts here for everybody while directory sign-in is offered. An email address that is no
+	// directory account is handled as a local account, inside this request, so one attempt counts once.
+	// Only email addresses can name a local account.
+	if !found && h.localEnabled() && strings.Contains(identifier, "@") {
+		h.signInLocal(w, r, a, identifier, req.Password)
+		return
+	}
 	// One budget per account (all spellings of its identifiers share it) or,
 	// for identifiers that resolve to nothing, per normalized identifier.
 	userID := ""

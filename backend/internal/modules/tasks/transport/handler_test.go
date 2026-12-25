@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/tasks/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/authorization"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/httpx"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
 )
 
 type fakeAuth struct {
@@ -39,7 +41,8 @@ type stubStore struct {
 	application.Store // the transactional methods are not used by these tests
 	task              application.Task
 	calls             int
-	query             application.ListQuery
+	statement         string // the last list or query statement: visibility, then filter
+	args              []any
 }
 
 func (s *stubStore) Insert(_ context.Context, _ application.Caller, n application.NewTask) (application.Task, error) {
@@ -60,9 +63,9 @@ func (s *stubStore) Change(_ context.Context, _ application.Caller, _ string, de
 	}
 	return ch.Next, nil
 }
-func (s *stubStore) List(_ context.Context, q application.ListQuery) (application.Result[application.Task], error) {
-	s.query = q
-	return application.Result[application.Task]{Items: []application.Task{s.task}}, nil
+func (s *stubStore) QueryTasks(_ context.Context, plan *query.Plan, visibility query.Fragment) (query.Page[application.Task], error) {
+	s.statement, s.args = plan.Statement(query.Select{Columns: "t.id", Visibility: visibility})
+	return query.Page[application.Task]{Items: []application.Task{s.task}}, nil
 }
 
 type stubDir struct{}
@@ -196,7 +199,7 @@ func TestErrorMapping(t *testing.T) {
 		{"missing reason", "POST", taskPath + "/cancel", `{"reason":""}`, nil, 400, "tasks.invalid_request"},
 		{"unknown field", "POST", taskPath + "/start", `{"status":"completed"}`, nil, 400, "tasks.invalid_request"},
 		{"bad priority", "POST", "/api/v1/tasks", `{"title":"x","priority":"asap"}`, nil, 400, "tasks.invalid_request"},
-		{"bad cursor", "GET", "/api/v1/tasks?cursor=%25%25", "", nil, 200, ""},
+		{"bad cursor", "GET", "/api/v1/tasks?cursor=%25%25", "", nil, 400, "tasks.invalid_cursor"},
 		{"bad limit", "GET", "/api/v1/tasks?limit=0", "", nil, 400, "tasks.invalid_limit"},
 		{"bad status filter", "GET", "/api/v1/tasks?status=done", "", nil, 400, "tasks.invalid_request"},
 		{"bad overdue", "GET", "/api/v1/tasks?overdue=maybe", "", nil, 400, "tasks.invalid_request"},
@@ -219,23 +222,32 @@ func TestErrorMapping(t *testing.T) {
 
 func TestListPassesFiltersAndRestrictsWorkers(t *testing.T) {
 	store := newStore()
-	rec := serve(t, store, with("tasks.view"), "GET", "/api/v1/tasks?status=open,blocked&status=in_progress&priority=high&overdue=true&q=ab", "")
+	rec := serve(t, store, with("tasks.view"), "GET", "/api/v1/tasks?status=open,blocked&status=in_progress&status=open&priority=high&overdue=true&q=ab", "")
 	if rec.Code != 200 {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
-	if got := strings.Join(store.query.Statuses, ","); got != "open,blocked,in_progress" || store.query.Priority != "high" || !store.query.Overdue || store.query.TitlePrefix != "ab" {
-		t.Errorf("query = %+v", store.query)
+	_, where, _ := strings.Cut(store.statement, " WHERE ")
+	for _, column := range []string{"t.status", "t.priority", "t.due_at", "t.title ILIKE"} {
+		if !strings.Contains(where, column) {
+			t.Errorf("filter on %s missing: %s", column, where)
+		}
 	}
-	if store.query.Mine != nil {
+	args := fmt.Sprint(store.args)
+	for _, value := range []string{"[blocked in_progress open]", "high", "ab%"} {
+		if !strings.Contains(args, value) {
+			t.Errorf("value %s missing: %s", value, args)
+		}
+	}
+	if strings.Contains(where, "assigned_user_id") {
 		t.Error("a viewer must not be restricted to its own tasks")
 	}
 	serve(t, store, with("tasks.work"), "GET", "/api/v1/tasks", "")
-	if store.query.Mine == nil {
-		t.Error("a worker must always be restricted to its own tasks")
+	if !strings.Contains(store.statement, "t.assigned_user_id = $1") {
+		t.Errorf("a worker must always be restricted to its own tasks: %s", store.statement)
 	}
-	serve(t, store, with("tasks.view"), "GET", "/api/v1/tasks?mine=true", "")
-	if store.query.Mine == nil {
-		t.Error("mine=true must restrict a viewer to its own tasks")
+	serve(t, store, with("tasks.view", "tasks.work"), "GET", "/api/v1/tasks?mine=true", "")
+	if !strings.Contains(store.statement, "t.assigned_user_id = $1") {
+		t.Errorf("mine=true must restrict a viewer to its own tasks: %s", store.statement)
 	}
 }
 

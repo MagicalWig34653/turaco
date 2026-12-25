@@ -297,3 +297,50 @@ func TestLocalPasswordPolicy(t *testing.T) {
 		t.Errorf("verify: %v %v", okv, err)
 	}
 }
+
+// The one sign-in form posts to /auth/login whenever directory sign-in is offered; a local account must be able
+// to use it (ADR-0034).
+func TestPasswordLoginSignsInLocalAccounts(t *testing.T) {
+	lf := newLocalFixture(t, true)
+	lf.activate()
+	rec := lf.login(lf.email, goodLocalPassword)
+	if rec.Code != http.StatusNoContent || rec.cookieToken(false) == "" {
+		t.Fatalf("login: %d %s", rec.Code, rec.Body)
+	}
+	sess, err := lf.svc.Authenticate(context.Background(), rec.cookieToken(false))
+	if err != nil || sess.AuthMethod != methodLocal || sess.UserID != lf.userID {
+		t.Fatalf("session = %+v, %v", sess, err)
+	}
+	if lf.ver.calls != 0 {
+		t.Errorf("the directory was asked about a local account %d times", lf.ver.calls)
+	}
+}
+
+func TestPasswordLoginCountsALocalFailureOnce(t *testing.T) {
+	lf := newLocalFixture(t, true)
+	lf.activate()
+	lf.trackKey(IdentifierKey(lf.email))
+	if rec := lf.login(lf.email, "wrong password entirely"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if n := lf.throttleFailures(AccountKey(lf.userID)); n != 1 {
+		t.Errorf("account attempts = %d, want 1", n)
+	}
+	if n := lf.throttleFailures(ClientKey(lf.ip)); n != 1 {
+		t.Errorf("client attempts = %d, want 1", n)
+	}
+	var failed int
+	if err := lf.pool.QueryRow(context.Background(), `SELECT failed_attempts FROM platform.local_credentials WHERE user_id = $1`, lf.userID).Scan(&failed); err != nil || failed != 1 {
+		t.Errorf("credential failures = %d, %v", failed, err)
+	}
+	if got := lf.failureAudits(); len(got) != 1 || !strings.Contains(got[0], ActionLocalLoginFailed) {
+		t.Errorf("failure audits = %v", got)
+	}
+}
+
+func TestPasswordLoginIgnoresLocalAccountsWhileDisabled(t *testing.T) {
+	lf := newLocalFixture(t, false)
+	if rec := lf.login(lf.email, goodLocalPassword); rec.Code != http.StatusUnauthorized || lf.sessionCount() != 0 {
+		t.Fatalf("status = %d, sessions = %d", rec.Code, lf.sessionCount())
+	}
+}

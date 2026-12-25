@@ -113,15 +113,6 @@ func (e execState) run(ringID string) (DeploymentRingRun, int, bool) {
 	return DeploymentRingRun{}, 0, false
 }
 
-func (e execState) ringOfRun(runID string) (DeploymentRing, bool) {
-	for _, r := range e.runs {
-		if r.ID == runID {
-			return e.ring(r.RingID)
-		}
-	}
-	return DeploymentRing{}, false
-}
-
 func (s *Service) lockExec(ctx context.Context, tx pgx.Tx, id string, expected *int, op string, from ...string) (execState, error) {
 	cur, err := s.store.LockDeploymentTx(ctx, tx, strings.ToLower(id))
 	if err != nil {
