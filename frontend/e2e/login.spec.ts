@@ -82,6 +82,30 @@ test.describe('local accounts', () => {
     expect(state.requests.filter((r) => r.startsWith('POST'))).toEqual(['POST /auth/login']);
   });
 
+  test('name the email address when the server refuses the input', async ({ page }) => {
+    await mockApi(page, { methods: localOnly });
+    await page.route('**/api/v1/auth/local-login', (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { code: 'auth.invalid_request', message: 'invalid' } }),
+      }),
+    );
+    await page.goto('/');
+    await page.getByLabel('Email address').fill(' ');
+    await page.getByLabel('Password').fill('x');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText('Enter your email address and password.')).toBeVisible();
+  });
+
+  test('are mentioned in the hint when directory sign-in is offered as well', async ({ page }) => {
+    await mockApi(page, { methods: { ...localOnly, password: true } });
+    await page.goto('/');
+    await expect(
+      page.getByText('Without a directory account, use your email address.'),
+    ).toBeVisible();
+  });
+
   test('set a password from the invitation link and sign in', async ({ page }) => {
     const state = await mockApi(page, { methods: localOnly, validLogin: account });
     await page.goto(`/set-password#token=${'A'.repeat(43)}&purpose=invitation`);
@@ -95,6 +119,15 @@ test.describe('local accounts', () => {
     await expect(page.locator('details:has(.turaco-signout)')).toBeVisible();
     expect(state.signedIn).toBe(true);
   });
+});
+
+test('shows a placeholder in the shape of the form while loading', async ({ page }) => {
+  await mockApi(page);
+  // Never answered: the screen stays in its loading state.
+  await page.route('**/api/v1/auth/methods', () => undefined);
+  await page.goto('/');
+  await expect(page.getByTestId('login-skeleton')).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Loading…' })).toBeVisible();
 });
 
 test('an anonymous deep link ends on the sign-in page', async ({ page }) => {
