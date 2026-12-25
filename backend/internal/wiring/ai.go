@@ -70,17 +70,40 @@ func gateTools(mods *modules.Service, key string, tools []ai.Tool) []ai.Tool {
 	if mods == nil {
 		return tools
 	}
+	require := func(ctx context.Context) error {
+		err := mods.Require(ctx, key)
+		if errors.Is(err, modules.ErrModuleDisabled) {
+			return ai.ErrToolNotFound
+		}
+		return err
+	}
 	out := make([]ai.Tool, len(tools))
 	for i, t := range tools {
-		inner := t.Handler
-		t.Handler = func(ctx context.Context, c ai.Caller, in json.RawMessage) (any, error) {
-			if err := mods.Require(ctx, key); err != nil {
-				if errors.Is(err, modules.ErrModuleDisabled) {
-					return nil, ai.ErrToolNotFound
+		// A read tool has a Handler, a write tool has Prepare and Execute; the registry refuses anything else.
+		if inner := t.Handler; inner != nil {
+			t.Handler = func(ctx context.Context, c ai.Caller, in json.RawMessage) (any, error) {
+				if err := require(ctx); err != nil {
+					return nil, err
 				}
-				return nil, err
+				return inner(ctx, c, in)
 			}
-			return inner(ctx, c, in)
+		}
+		if t.Write != nil {
+			w := *t.Write
+			prepare, execute := w.Prepare, w.Execute
+			w.Prepare = func(ctx context.Context, c ai.Caller, in json.RawMessage) (ai.Preparation, error) {
+				if err := require(ctx); err != nil {
+					return ai.Preparation{}, err
+				}
+				return prepare(ctx, c, in)
+			}
+			w.Execute = func(ctx context.Context, c ai.Caller, in json.RawMessage, x ai.Execution) (ai.ExecutionResult, error) {
+				if err := require(ctx); err != nil {
+					return ai.ExecutionResult{}, err
+				}
+				return execute(ctx, c, in, x)
+			}
+			t.Write = &w
 		}
 		out[i] = t
 	}
