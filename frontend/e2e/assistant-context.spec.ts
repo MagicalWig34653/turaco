@@ -7,7 +7,7 @@ const userId = '00000000-0000-7000-8000-000000000001';
 test('"Ask Turaco" on a ticket shows the ticket number and names the ticket to the server', async ({
   page,
 }) => {
-  await mockApi(page, { modules: ['ai'], permissions: ['ai.use', 'tickets.view'] });
+  await mockApi(page, { modules: ['ai', 'servicedesk'], permissions: ['ai.use', 'tickets.view'] });
   const json = (body: unknown) => ({ contentType: 'application/json', body: JSON.stringify(body) });
   await page.route('**/api/v1/ai/status', (route) =>
     route.fulfill(
@@ -29,6 +29,16 @@ test('"Ask Turaco" on a ticket shows the ticket number and names the ticket to t
         description: null,
         status: 'open',
         priority: 'normal',
+        waitingReason: null,
+        waitingUntil: null,
+        statusReason: null,
+        resolution: null,
+        queueTeamId: null,
+        assetId: null,
+        majorIncidentId: null,
+        deviceSnapshot: null,
+        resolvedAt: null,
+        closedAt: null,
         reporterId: userId,
         affectedUserId: userId,
         assigneeId: null,

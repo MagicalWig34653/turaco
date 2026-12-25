@@ -166,7 +166,8 @@ export function AssistantPanel({
         )}
         {context && (
           <p>
-            {t('ai.context')}: {t(`ai.resource.${context.type}`)} {name(context)}
+            {t('ai.context')}: {t(`ai.resource.${context.type}`)}{' '}
+            <span className={context.label ? 'ai-record' : undefined}>{name(context)}</span>
           </p>
         )}
         <Budget usage={usage} />
