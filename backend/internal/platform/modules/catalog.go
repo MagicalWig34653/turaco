@@ -172,7 +172,7 @@ func catalogModules() []Module {
 			"warehouses", "storage-locations", "stock", "reservations", "goods-receipts", "inventory-transactions"),
 
 		withGates(opt("endpoints", CategoryEndpoints, []string{"assets", "changes"},
-			"devices", "deployments", "target-sets", "software", "management-artifacts", "management-filters", "endpoint-findings", "endpoint-sync"),
+			"devices", "deployments", "deployment-ring-runs", "target-sets", "software", "management-artifacts", "management-filters", "endpoint-findings", "endpoint-sync"),
 			"SOFTWARE_PROVIDER_SYNC", "SOFTWARE_DEPLOY_WRITE").jobs(
 			[]string{"endpoints.deployment_tick"}, []string{"endpoints.software_package_sync", "endpoints.deployment_correlation"}),
 		opt("security", CategoryEndpoints, []string{"endpoints", "changes"}, "security").jobs(
