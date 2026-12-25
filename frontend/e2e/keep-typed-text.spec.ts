@@ -1,0 +1,110 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { mockApi } from './support';
+
+const TICKET_ID = '00000000-0000-7000-8000-0000000000a1';
+const ARTICLE_ID = '00000000-0000-7000-8000-0000000000b1';
+
+const ticket = {
+  id: TICKET_ID,
+  reference: 'TKT-000001',
+  version: 3,
+  title: 'Printer on floor two is offline',
+  description: '',
+  status: 'in_progress',
+  priority: 'normal',
+  reporterId: 'u-reporter',
+  affectedUserId: null,
+  assigneeId: null,
+  assetId: null,
+  affectedLocationId: null,
+  createdAt: '2026-01-05T08:00:00Z',
+  updatedAt: '2026-01-05T08:00:00Z',
+  comments: [],
+  allowedOperations: ['wait'],
+  names: {},
+};
+
+async function signIn(page: Page) {
+  await page.goto('/');
+  await page.getByLabel('Username or email').fill('ada');
+  await page.getByLabel('Password').fill('correct horse battery');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeHidden();
+}
+
+test('a half-written report survives a look at a suggested article', async ({ page }) => {
+  await mockApi(page, { modules: ['knowledge'] });
+  await page.route(
+    (url) => url.pathname === '/api/v1/knowledge/articles',
+    (route) =>
+      route.fulfill({ json: { items: [{ id: ARTICLE_ID, title: 'Reconnect the printer' }] } }),
+  );
+  await signIn(page);
+  await page.goto('/support/new');
+  const title = page.getByRole('textbox', { name: /^Short title/ });
+  const description = page.getByRole('textbox', { name: /^What happened/ });
+  await title.fill('Printer is offline');
+  await description.fill('It stopped this morning.');
+
+  await page.getByRole('link', { name: 'Reconnect the printer' }).click();
+  await expect(page).toHaveURL(new RegExp(`/knowledge/${ARTICLE_ID}$`));
+  await page.goBack();
+
+  await expect(title).toHaveValue('Printer is offline');
+  await expect(description).toHaveValue('It stopped this morning.');
+});
+
+test('a waiting note that cannot be saved stays in the dialog and can be saved again', async ({
+  page,
+}) => {
+  await mockApi(page, { permissions: ['tickets.view', 'tickets.manage'] });
+  let status = 'in_progress';
+  let commentAttempts = 0;
+  let holds = 0;
+  await page.route(
+    (url) => url.pathname.startsWith(`/api/v1/tickets/${TICKET_ID}`),
+    async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'POST' && path.endsWith('/wait')) {
+        holds += 1;
+        status = 'waiting';
+        return route.fulfill({ json: {} });
+      }
+      if (request.method() === 'POST' && path.endsWith('/comments')) {
+        commentAttempts += 1;
+        if (commentAttempts === 1) {
+          return route.fulfill({
+            status: 500,
+            json: { error: { code: 'platform.internal', message: 'boom' } },
+          });
+        }
+        return route.fulfill({ json: {} });
+      }
+      if (path === `/api/v1/tickets/${TICKET_ID}`) {
+        return route.fulfill({
+          json: { ...ticket, status, allowedOperations: status === 'waiting' ? [] : ['wait'] },
+        });
+      }
+      return route.fulfill({ json: { items: [] } });
+    },
+  );
+  await signIn(page);
+  await page.goto(`/support/${TICKET_ID}`);
+  await page.getByRole('button', { name: 'Wait', exact: true }).first().click();
+  const dialog = page.getByRole('dialog');
+  const note = dialog.getByRole('textbox', { name: /^Note/ });
+  await note.fill('The part arrives on Friday.');
+  await dialog.getByRole('button', { name: 'Wait', exact: true }).click();
+
+  await expect(dialog.getByRole('alert')).toContainText(
+    'The status was changed, but the note was not saved.',
+  );
+  await expect(note).toHaveValue('The part arrives on Friday.');
+
+  await dialog.getByRole('button', { name: 'Save note' }).click();
+  await expect(dialog).toBeHidden();
+  expect(commentAttempts).toBe(2);
+  expect(holds).toBe(1);
+});
