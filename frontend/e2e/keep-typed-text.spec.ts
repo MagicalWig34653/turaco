@@ -116,3 +116,72 @@ test('a waiting note that cannot be saved stays in the dialog and can be saved a
   expect(commentAttempts).toBe(2);
   expect(holds).toBe(1);
 });
+
+/** A waiting ticket whose first `failures` comment calls fail; optionally the ticket cannot be re-read. */
+async function failTheNote(
+  page: Page,
+  { failures, offline }: { failures: number; offline: boolean },
+) {
+  await mockApi(page, {
+    modules: ['assets', 'servicedesk'],
+    permissions: ['tickets.view', 'tickets.manage'],
+  });
+  let held = false;
+  let attempts = 0;
+  await page.route(
+    (url) => url.pathname.startsWith(`/api/v1/tickets/${TICKET_ID}`),
+    (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'POST' && path.endsWith('/wait')) {
+        held = true;
+        return route.fulfill({ json: {} });
+      }
+      if (request.method() === 'POST' && path.endsWith('/comments')) {
+        attempts += 1;
+        return attempts <= failures ? route.abort() : route.fulfill({ json: {} });
+      }
+      if (path === `/api/v1/tickets/${TICKET_ID}`) {
+        if (held && offline) return route.abort();
+        return route.fulfill({ json: ticket });
+      }
+      return route.fulfill({ json: { items: [] } });
+    },
+  );
+  await signIn(page);
+  await page.goto(`/support/${TICKET_ID}`);
+  await page.getByRole('button', { name: 'Wait for response' }).first().click();
+  const dialog = page.getByRole('dialog');
+  const note = dialog.getByRole('textbox', { name: /^Note/ });
+  await note.fill('The part arrives on Friday.');
+  await dialog.getByRole('button', { name: 'Wait for response' }).click();
+  return { dialog, note };
+}
+
+test('a waiting note stays when the ticket cannot be read again either', async ({ page }) => {
+  const { dialog, note } = await failTheNote(page, { failures: 1, offline: true });
+
+  await expect(dialog.getByRole('alert')).toContainText(
+    'The status was changed, but the note was not saved.',
+  );
+  // Give a reload of the ticket, if there is one, the time to fail.
+  await page.waitForTimeout(1000);
+  await expect(note).toHaveValue('The part arrives on Friday.');
+});
+
+test('a second failure to save the note is visible and Escape does not drop the note', async ({
+  page,
+}) => {
+  const { dialog, note } = await failTheNote(page, { failures: 2, offline: false });
+
+  await dialog.getByRole('button', { name: 'Save note' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Attempt 2 failed too.');
+
+  await note.press('Escape');
+  await note.press('Escape');
+  await expect(dialog).toBeVisible();
+  await expect(note).toHaveValue('The part arrives on Friday.');
+
+  await dialog.getByRole('button', { name: 'Discard note' }).click();
+  await expect(dialog).toBeHidden();
+});
