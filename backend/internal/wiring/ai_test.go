@@ -16,7 +16,8 @@ import (
 func TestRegisteredAIToolsAreReviewedAndFieldSafe(t *testing.T) {
 	risks := map[string]ai.Risk{"devices.context_summary": ai.RiskRead, "knowledge.search": ai.RiskRead, "tickets.summarize": ai.RiskRead,
 		"tickets.draft_internal_note": ai.RiskWrite}
-	svc, err := AI(nil, AIConfig{Enabled: true, TenantID: "t"})
+	// With a module registry, as the API server builds it: the module gate must keep every tool registrable.
+	svc, err := AI(nil, AIConfig{Enabled: true, TenantID: "t", Modules: Modules(nil, ModuleGates{AIEnabled: true})})
 	if err != nil {
 		t.Fatalf("a tool fails the registry self-check: %v", err)
 	}

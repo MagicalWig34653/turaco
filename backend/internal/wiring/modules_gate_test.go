@@ -61,4 +61,31 @@ func TestDisabledModulesAreRemovedFromBriefingAndAITools(t *testing.T) {
 	if _, err := gateTools(nil, "knowledge", []ai.Tool{tool})[0].Handler(ctx, ai.Caller{}, nil); err != nil || called != 2 {
 		t.Errorf("without a registry tools are untouched: err=%v called=%d", err, called)
 	}
+
+	writes := 0
+	write := ai.Tool{Name: "w", Write: &ai.WriteSpec{
+		Prepare: func(context.Context, ai.Caller, json.RawMessage) (ai.Preparation, error) {
+			writes++
+			return ai.Preparation{}, nil
+		},
+		Execute: func(context.Context, ai.Caller, json.RawMessage, ai.Execution) (ai.ExecutionResult, error) {
+			writes++
+			return ai.ExecutionResult{}, nil
+		},
+	}}
+	off := gateTools(mods, "knowledge", []ai.Tool{write})[0]
+	if off.Handler != nil {
+		t.Error("a write tool must stay without a handler")
+	}
+	_, prepErr := off.Write.Prepare(ctx, ai.Caller{}, nil)
+	_, execErr := off.Write.Execute(ctx, ai.Caller{}, nil, ai.Execution{})
+	if !errors.Is(prepErr, ai.ErrToolNotFound) || !errors.Is(execErr, ai.ErrToolNotFound) || writes != 0 {
+		t.Errorf("write tool of a disabled module: prepare=%v execute=%v writes=%d", prepErr, execErr, writes)
+	}
+	on := gateTools(mods, "assets", []ai.Tool{write})[0]
+	_, prepErr = on.Write.Prepare(ctx, ai.Caller{}, nil)
+	_, execErr = on.Write.Execute(ctx, ai.Caller{}, nil, ai.Execution{})
+	if prepErr != nil || execErr != nil || writes != 2 {
+		t.Errorf("write tool of an enabled module: prepare=%v execute=%v writes=%d", prepErr, execErr, writes)
+	}
 }
