@@ -59,6 +59,45 @@ func TestOuterBearerThrottleStopsRequestsBeforeModuleGate(t *testing.T) {
 	}
 }
 
+// The fake limiter of the other tests accepts any key; this runs the flow against the real throttle table.
+func TestMCPTokenIssueAndRefreshWithDatabaseThrottle(t *testing.T) {
+	pool := dbtest.Pool(t)
+	clean := func() {
+		// 192.0.2.1 is the client address of httptest.NewRequest.
+		if _, err := pool.Exec(context.Background(), `DELETE FROM platform.auth_throttle WHERE key LIKE '%192.0.2.1%'`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clean()
+	t.Cleanup(clean)
+	throttle := authentication.NewThrottle(pool, authentication.ThrottleConfig{}, nil)
+	m := setupMCPWith(t, throttle)
+
+	_, refresh := m.login(t, newID()) // one token request
+	w, tok := m.form("/api/v1/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh}, "client_id": {m.client.ClientID}})
+	if w.Code != http.StatusOK || tok["access_token"] == nil {
+		t.Fatalf("refresh: %d %s", w.Code, w.Body)
+	}
+	access := tok["access_token"].(string)
+
+	// 120 requests per window and client address; two are used up.
+	for i := 3; i <= 120; i++ {
+		if w, _ := m.rpc(access, `{"jsonrpc":"2.0","id":1,"method":"ping"}`); w.Code != http.StatusOK {
+			t.Fatalf("request %d: %d %s", i, w.Code, w.Body)
+		}
+	}
+	w, _ = m.rpc(access, `{"jsonrpc":"2.0","id":1,"method":"ping"}`)
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
+		t.Fatalf("over the limit: %d %s", w.Code, w.Body)
+	}
+
+	// Assistant traffic has its own counter and must not lock the sign-in of the same address.
+	ok, _, err := throttle.ReserveClient(context.Background(), authentication.ClientKey("192.0.2.1"))
+	if err != nil || !ok {
+		t.Fatalf("sign-in attempt after assistant traffic: %v %v", ok, err)
+	}
+}
+
 func TestAdministratorRouteRevokesUserGrants(t *testing.T) {
 	m := setupMCP(t)
 	user := newID()
@@ -97,6 +136,14 @@ func (l *bearerTestLimiter) Reserve(context.Context, string, int) (bool, time.Du
 
 func setupMCP(t *testing.T) *mcpHTTP {
 	t.Helper()
+	l := &bearerTestLimiter{}
+	m := setupMCPWith(t, l)
+	m.limiter = l
+	return m
+}
+
+func setupMCPWith(t *testing.T, limiter transport.BearerLimiter) *mcpHTTP {
+	t.Helper()
 	pool := dbtest.Pool(t)
 	ctx := context.Background()
 	tenant := "mcp-" + newID()[:8]
@@ -127,7 +174,7 @@ func setupMCP(t *testing.T) *mcpHTTP {
 		}}); err != nil {
 		t.Fatal(err)
 	}
-	m := &mcpHTTP{tenant: tenant, limiter: &bearerTestLimiter{}}
+	m := &mcpHTTP{tenant: tenant}
 	m.moduleOn.Store(true)
 	m.svc = ai.NewService(ai.NewStore(pool), reg, ai.Config{Enabled: true, TenantID: tenant, MCPEnabled: true, BaseURL: base,
 		Permissions: func(context.Context, string) (map[string]struct{}, error) {
@@ -138,7 +185,7 @@ func setupMCP(t *testing.T) *mcpHTTP {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	transport.Register(mux, m.svc, headerAuth{tenant: tenant, session: newID()}, logger,
 		transport.WithModuleSwitch(func(context.Context) (bool, error) { return m.moduleOn.Load(), nil }))
-	m.h = httpx.Middleware(logger, transport.ThrottleBearerPaths(m.limiter, nil)(authentication.RequireSameOriginExcept(transport.BearerPaths...)(mux)))
+	m.h = httpx.Middleware(logger, transport.ThrottleBearerPaths(limiter, nil)(authentication.RequireSameOriginExcept(transport.BearerPaths...)(mux)))
 	admin := map[string]struct{}{"ai.settings.manage": {}}
 	var err error
 	m.client, err = m.svc.CreateMCPClient(ctx, ai.Caller{UserID: newID(), TenantID: tenant, CorrelationID: "mcp-http-" + tenant, Permissions: admin},
