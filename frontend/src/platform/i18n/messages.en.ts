@@ -1903,6 +1903,18 @@ export const en = {
   'products.picker.noPermission': 'Choosing a product needs the permission to view products.',
   'approvals.openOrder': 'Open the purchase order',
   'approvals.orderNoAccess': 'The purchase order is only visible with procurement permissions.',
+  'approvals.openChange': 'Open the change',
+  'approvals.changeNoAccess':
+    'You cannot open this change. That needs permission to view changes; your administrator can grant it.',
+  'approvals.openInitiative': 'Open the initiative',
+  'approvals.ringSuffix': ', ring {position}',
+  'approvals.ringNoAccess':
+    'You cannot open the deployment behind this ring. Approving lets it continue past the named ring. Viewing it needs read access to deployments. Your administrator can grant it.',
+  'approvals.initiativeNoAccess':
+    'You cannot open this initiative. As an approver you see it only while it awaits a decision; afterwards it needs permission to view initiatives. Your administrator can grant it.',
+  'approvals.openRemoteSession': 'Open the remote session',
+  'approvals.remoteSessionNoAccess':
+    'You cannot open this remote session. That needs permission to view remote sessions; your administrator can grant it.',
   'notifications.organization.access_expiring': 'The access of {title} ends soon.',
   'notifications.category.organization.access_expiring':
     'Access of an external person I sponsor ends soon',

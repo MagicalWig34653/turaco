@@ -1963,6 +1963,18 @@ export const de: Record<MessageKey, string> = {
     'Zum Auswählen eines Produkts ist die Berechtigung zum Ansehen von Produkten nötig.',
   'approvals.openOrder': 'Bestellung öffnen',
   'approvals.orderNoAccess': 'Die Bestellung ist nur mit Beschaffungsberechtigung sichtbar.',
+  'approvals.openChange': 'Änderung öffnen',
+  'approvals.changeNoAccess':
+    'Sie können diese Änderung nicht öffnen. Dafür brauchen Sie das Leserecht für Änderungen; Ihre Administration kann es vergeben.',
+  'approvals.openInitiative': 'Initiative öffnen',
+  'approvals.ringSuffix': ', Ring {position}',
+  'approvals.ringNoAccess':
+    'Sie können die zugehörige Verteilung nicht öffnen. Mit der Genehmigung darf sie nach dem genannten Ring fortgesetzt werden. Zum Ansehen ist das Leserecht für Verteilungen nötig. Ihre Administration kann es vergeben.',
+  'approvals.initiativeNoAccess':
+    'Sie können diese Initiative nicht öffnen. Wer genehmigt, sieht sie nur, solange die Entscheidung offen ist; danach ist das Leserecht für Initiativen nötig. Ihre Administration kann es vergeben.',
+  'approvals.openRemoteSession': 'Fernwartungssitzung öffnen',
+  'approvals.remoteSessionNoAccess':
+    'Sie können diese Fernwartungssitzung nicht öffnen. Dafür brauchen Sie das Leserecht für Fernwartungssitzungen; Ihre Administration kann es vergeben.',
   'notifications.organization.access_expiring': 'Der Zugang von {title} endet bald.',
   'notifications.category.organization.access_expiring':
     'Der Zugang einer externen Person, für die ich bürge, endet bald',

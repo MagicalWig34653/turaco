@@ -1028,6 +1028,16 @@ func TestDeploymentRingPromotionApproval(t *testing.T) {
 		t.Fatalf("request approval: %v", err)
 	}
 	run = x.ringRun(1)
+	// The ring Approval's subject is the run. Its Deployment is named only to those who may read it.
+	if id, err := x.svc.DeploymentOfRingRun(ctx, application.Principal{UserID: x.approver, DeploymentsView: true}, run.ID); err != nil || id != x.dep.ID {
+		t.Fatalf("reader of the ring run: %q %v", id, err)
+	}
+	if _, err := x.svc.DeploymentOfRingRun(ctx, application.Principal{UserID: x.approver}, run.ID); !errors.Is(err, application.ErrNotFound) {
+		t.Fatalf("approver without deployment read: %v", err)
+	}
+	if _, err := x.svc.DeploymentOfRingRun(ctx, application.Principal{UserID: x.approver, DeploymentsView: true}, x.dep.ID); !errors.Is(err, application.ErrNotFound) {
+		t.Fatalf("unknown ring run: %v", err)
+	}
 	if run.PromotionApprovalID == nil || *run.PromotionApprovalStatus != "pending" {
 		t.Fatalf("approval binding %+v", run)
 	}

@@ -219,6 +219,22 @@ func (s *Service) checkApprover(ctx context.Context, a Approver, excluded []stri
 	return ErrNoEligibleApprover
 }
 
+// DeploymentOfRingRun returns the id of the Deployment a ring run belongs to, the subject of a ring promotion
+// Approval. It follows GetDeployment's read rule: callers who may not read the Deployment get not found.
+func (s *Service) DeploymentOfRingRun(ctx context.Context, p Principal, runID string) (string, error) {
+	if !validUUID(runID) {
+		return "", ErrNotFound
+	}
+	id, err := s.store.RingRunDeploymentID(ctx, strings.ToLower(runID))
+	if err != nil {
+		return "", err
+	}
+	if _, err := s.GetDeployment(ctx, p, id); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
 // isPlanApprover reports whether the User is the approver User or the decider of one of the plan's Approvals, or a
 // member of the approver Team of a pending one.
 func (s *Service) isPlanApprover(ctx context.Context, deploymentID, userID string) (bool, error) {
