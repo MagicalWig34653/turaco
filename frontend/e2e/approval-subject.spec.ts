@@ -88,6 +88,27 @@ test.describe('Approval subject', () => {
     }
   }
 
+  // The decision is applied in the background: the Initiative stays readable for a moment afterwards.
+  test('the initiative link gives way to the explanation after the decision', async ({ page }) => {
+    await openApproval(page, 'initiative', `/initiatives/${subjectId}`, 200);
+    await expect(page.getByRole('link', { name: 'Open the initiative' })).toBeVisible();
+    let reads = 0;
+    await page.route(
+      (url) => url.pathname === `/api/v1/initiatives/${subjectId}`,
+      (route) => {
+        reads += 1;
+        return route.fulfill(
+          reads === 1
+            ? { json: {} }
+            : { status: 404, json: { error: { code: 'x.not_found', message: 'x' } } },
+        );
+      },
+    );
+    await page.getByRole('button', { name: 'Approve' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+    await expect(page.getByRole('main')).toContainText('You cannot open this initiative.');
+  });
+
   test('a failing check is reported as an error, not as missing access', async ({ page }) => {
     await openApproval(page, 'change', `/changes/${subjectId}`, 500);
     await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
