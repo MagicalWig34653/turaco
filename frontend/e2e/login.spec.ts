@@ -50,6 +50,53 @@ test.describe('sign-in', () => {
   });
 });
 
+test.describe('local accounts', () => {
+  const localOnly = { password: false, kerberos: false, emergency: false, local: true };
+  const account = { identifier: 'pat@example.test', password: 'correct horse battery staple 42' };
+
+  test('use the normal sign-in form', async ({ page }) => {
+    const state = await mockApi(page, { methods: localOnly, validLogin: account });
+    await page.goto('/');
+    await page.getByLabel('Email address').fill(account.identifier);
+    await page.getByLabel('Password').fill(account.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.locator('details:has(.turaco-signout)')).toBeVisible();
+    expect(state.requests).toContain('POST /auth/local-login');
+    expect(state.requests).not.toContain('POST /auth/login');
+  });
+
+  test('come first when the emergency account is enabled too', async ({ page }) => {
+    await mockApi(page, { methods: { ...localOnly, emergency: true } });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Use the emergency account' })).toBeVisible();
+  });
+
+  test('send one request only when directory sign-in is offered as well', async ({ page }) => {
+    const state = await mockApi(page, { methods: { ...localOnly, password: true } });
+    await page.goto('/');
+    await page.getByLabel('Username or email').fill('pat@example.test');
+    await page.getByLabel('Password').fill('wrong');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText('The username or password is incorrect.')).toBeVisible();
+    expect(state.requests.filter((r) => r.startsWith('POST'))).toEqual(['POST /auth/login']);
+  });
+
+  test('set a password from the invitation link and sign in', async ({ page }) => {
+    const state = await mockApi(page, { methods: localOnly, validLogin: account });
+    await page.goto(`/set-password#token=${'A'.repeat(43)}&purpose=invitation`);
+    await page.getByLabel('New password', { exact: true }).fill(account.password);
+    await page.getByLabel('Repeat the password').fill(account.password);
+    await page.getByRole('button', { name: 'Set password' }).click();
+    await page.getByRole('link', { name: 'Go to sign-in' }).click();
+    await page.getByLabel('Email address').fill(account.identifier);
+    await page.getByLabel('Password').fill(account.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.locator('details:has(.turaco-signout)')).toBeVisible();
+    expect(state.signedIn).toBe(true);
+  });
+});
+
 test('an anonymous deep link ends on the sign-in page', async ({ page }) => {
   await mockApi(page);
   await page.goto('/admin/roles');
