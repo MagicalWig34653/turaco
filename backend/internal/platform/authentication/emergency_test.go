@@ -401,7 +401,7 @@ func TestEmergencyAccountsLifecycle(t *testing.T) {
 	oldHash := cred.PasswordHash
 
 	// Sessions of the account end with a password change.
-	_, sess1, err := f.svc.Create(ctx, f.userID, "emergency", "t")
+	_, sess1, err := f.svc.CreateLogin(ctx, LoginSession{UserID: f.userID, AuthMethod: "emergency", CorrelationID: "t"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -430,7 +430,7 @@ func TestEmergencyAccountsLifecycle(t *testing.T) {
 			t.Fatalf("enable #%d: changed=%v err=%v", i, changed, err)
 		}
 	}
-	_, sess2, _ := f.svc.Create(ctx, f.userID, "emergency", "t")
+	_, sess2, _ := f.svc.CreateLogin(ctx, LoginSession{UserID: f.userID, AuthMethod: "emergency", CorrelationID: "t"})
 	changed, revoked, err := accounts.Disable(ctx, testActor, name)
 	if err != nil || !changed || revoked != 1 {
 		t.Fatalf("disable: changed=%v revoked=%d err=%v", changed, revoked, err)

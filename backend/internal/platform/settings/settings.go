@@ -211,12 +211,6 @@ func (s *Service) value(ctx context.Context, key string) any {
 	return s.defs[key].Default
 }
 
-// Bool returns the effective value of a bool setting (false for an unknown key or other type).
-func (s *Service) Bool(ctx context.Context, key string) bool {
-	b, _ := s.value(ctx, key).(bool)
-	return b
-}
-
 // Int returns the effective value of an int setting.
 func (s *Service) Int(ctx context.Context, key string) int64 {
 	i, _ := s.value(ctx, key).(int64)

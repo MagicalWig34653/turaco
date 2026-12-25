@@ -92,23 +92,6 @@ func decodeWorkCursor(s string) (workCursor, error) {
 	return c, nil
 }
 
-// WorkRank is the shared sort rank of a Ticket: priority first, waiting Tickets after the active ones.
-func WorkRank(priority, status string) int {
-	r := 3
-	switch priority {
-	case "urgent":
-		r = 0
-	case "high":
-		r = 1
-	case "normal":
-		r = 2
-	}
-	if status == StatusWaiting {
-		r += 4
-	}
-	return r
-}
-
 func (s *Service) workQuery(ctx context.Context, p Principal, src WorkSource) (WorkQuery, access, error) {
 	if p.UserID == "" {
 		return WorkQuery{}, access{}, ErrForbidden

@@ -202,7 +202,7 @@ func (s *Service) PostGoodsReceipt(ctx context.Context, c Caller, p Principal, i
 				for _, u := range l.Units {
 					id, err := s.assets.CreateReceivedInTx(ctx, tx, c.Actor, c.CorrelationID, ReceivedAsset{
 						ProductID: ol.ProductID, SerialNumber: u.SerialNumber, AssetTag: u.AssetTag, SupplierID: order.SupplierID,
-						PurchasedAt: &now, WarrantyUntil: l.WarrantyUntil, LocationID: strPtr2(l.AssetLocationID), Available: in.AssetsAvailable, SourceID: gr.ID,
+						PurchasedAt: &now, WarrantyUntil: l.WarrantyUntil, LocationID: strPtr(l.AssetLocationID), Available: in.AssetsAvailable, SourceID: gr.ID,
 					})
 					if err != nil {
 						return err
@@ -233,8 +233,6 @@ func (s *Service) PostGoodsReceipt(ctx context.Context, c Caller, p Principal, i
 	}
 	return out, nil
 }
-
-func strPtr2(s string) *string { return strPtr(s) }
 
 // GetGoodsReceipt returns a receipt with its lines. Requires inventory.view.
 func (s *Service) GetGoodsReceipt(ctx context.Context, p Principal, id string) (GoodsReceipt, error) {

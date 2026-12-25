@@ -653,7 +653,7 @@ func TestRequesterSeesOnlyWhatTheDeskDisclosure(t *testing.T) {
 			t.Errorf("list leaks: %+v", it)
 		}
 	}
-	page, err := e.svc.Query(ctx, alice, query.Request{Limit: 100}, false, nil)
+	page, err := e.svc.QueryScoped(ctx, alice, query.Request{Limit: 100}, application.ScopeMine, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -749,9 +749,9 @@ func TestQueueScopedQueriesCannotBeUsedAsAnOracle(t *testing.T) {
 		t.Errorf("inQueue on an unviewed queue = %v %v", ids(page), err)
 	}
 	// Employees cannot use the field at all, exactly like an unknown field.
-	_, e1 := e.svc.Query(ctx, e.employee(e.bob), inQ(q1.ID), false, nil)
+	_, e1 := e.svc.QueryScoped(ctx, e.employee(e.bob), inQ(q1.ID), application.ScopeMine, nil, "")
 	unknown := query.Request{Filter: &query.Filter{V: 1, Root: &query.Node{Type: "condition", Field: "nonexistent", Op: "equals", Value: []byte(`"` + q1.ID + `"`)}}}
-	_, e2 := e.svc.Query(ctx, e.employee(e.bob), unknown, false, nil)
+	_, e2 := e.svc.QueryScoped(ctx, e.employee(e.bob), unknown, application.ScopeMine, nil, "")
 	if e1 == nil || e2 == nil || strings.ReplaceAll(e1.Error(), "queue", "x") != strings.ReplaceAll(e2.Error(), "nonexistent", "x") {
 		t.Errorf("queue field answers differently from an unknown field: %v / %v", e1, e2)
 	}
@@ -1393,7 +1393,7 @@ func TestHiddenQueueWithholdsStaffOnlyFieldsFromTheRequester(t *testing.T) {
 			hidden("list", it)
 		}
 	}
-	page, err := e.svc.Query(ctx, alice, query.Request{Limit: 100}, false, nil)
+	page, err := e.svc.QueryScoped(ctx, alice, query.Request{Limit: 100}, application.ScopeMine, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

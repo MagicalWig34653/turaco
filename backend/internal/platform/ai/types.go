@@ -171,19 +171,6 @@ type ResourceRef struct {
 	ID   string `json:"id"`
 }
 
-type allowedClassesKey struct{}
-
-// WithAllowedClasses stores the active provider's allowed data classes for handlers that adapt to them.
-func WithAllowedClasses(ctx context.Context, classes []DataClass) context.Context {
-	return context.WithValue(ctx, allowedClassesKey{}, classes)
-}
-
-// AllowedClasses returns the classes stored by WithAllowedClasses.
-func AllowedClasses(ctx context.Context) []DataClass {
-	c, _ := ctx.Value(allowedClassesKey{}).([]DataClass)
-	return c
-}
-
 // Message is one conversation message. Roles: user, assistant, tool.
 type Message struct {
 	Role       string     `json:"role"`

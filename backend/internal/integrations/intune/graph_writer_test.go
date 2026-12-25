@@ -163,10 +163,6 @@ func ringOp(opID string, intent string, devices ...string) RingAssignmentOp {
 	return RingAssignmentOp{OperationID: opID, ManagementArtifactExternalID: "app-1", RingKey: ringID, TargetGroupExternalID: RingGroupID(ringID), Intent: intent, DeviceExternalIDs: devices}
 }
 
-func groupTarget(id string) map[string]any {
-	return map[string]any{"@odata.type": "#microsoft.graph.groupAssignmentTarget", "groupId": id}
-}
-
 func TestGraphWriterSetIsContentIdempotentAndTouchesOnlyItsOwnObjects(t *testing.T) {
 	s := newGraphServer(t)
 	tn := newTenant()

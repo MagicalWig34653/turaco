@@ -331,18 +331,6 @@ func (r *Recorder) ByStage() map[int]*Cell {
 	return out
 }
 
-// OpInStage returns the cell of one operation in one stage (nil when empty).
-func (r *Recorder) OpInStage(stage int, op string) *Cell {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if c := r.cells[cellKey{stage, op}]; c != nil {
-		cp := newCell()
-		cp.merge(c)
-		return cp
-	}
-	return nil
-}
-
 // Total merges everything.
 func (r *Recorder) Total() *Cell {
 	t := newCell()

@@ -49,7 +49,7 @@ func TestTicketQueryScopeIsNotWidenableAndNoIDOR(t *testing.T) {
 	} {
 		req := all
 		req.Filter = f
-		page, err := e.svc.Query(ctx, e.user(), req, false, nil)
+		page, err := e.svc.QueryScoped(ctx, e.user(), req, application.ScopeMine, nil, "")
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -61,23 +61,23 @@ func TestTicketQueryScopeIsNotWidenableAndNoIDOR(t *testing.T) {
 		}
 	}
 	// Employees cannot use the all-scope.
-	if _, err := e.svc.Query(ctx, e.user(), all, true, nil); !errors.Is(err, application.ErrForbidden) {
+	if _, err := e.svc.QueryScoped(ctx, e.user(), all, application.ScopeAll, nil, ""); !errors.Is(err, application.ErrForbidden) {
 		t.Errorf("all scope for an employee: %v", err)
 	}
 	// Staff see both.
-	page, err := e.svc.Query(ctx, e.staff(), all, true, nil)
+	page, err := e.svc.QueryScoped(ctx, e.staff(), all, application.ScopeAll, nil, "")
 	if err != nil || !qIDs(page)[mine.ID] || !qIDs(page)[theirs.ID] {
 		t.Errorf("staff: %v %v", qIDs(page), err)
 	}
 	// Staff on the own-scope still see only their own tickets.
-	page, err = e.svc.Query(ctx, e.staff(), all, false, nil)
+	page, err = e.svc.QueryScoped(ctx, e.staff(), all, application.ScopeMine, nil, "")
 	if err != nil || qIDs(page)[mine.ID] || qIDs(page)[theirs.ID] {
 		t.Errorf("staff own scope: %v %v", qIDs(page), err)
 	}
 	// Counts use the same scope.
 	req := all
 	req.Count = true
-	page, err = e.svc.Query(ctx, e.user(), req, false, nil)
+	page, err = e.svc.QueryScoped(ctx, e.user(), req, application.ScopeMine, nil, "")
 	if err != nil || page.Count == nil || *page.Count != 1 {
 		t.Errorf("employee count must be 1: %v %v", page.Count, err)
 	}
@@ -109,14 +109,14 @@ func TestTicketRoutingFieldsAreAbsentForEmployees(t *testing.T) {
 	}
 	// The probe an employee could use to learn whether a ticket is assigned fails exactly like an unknown field.
 	probe := func(field string) string {
-		_, err := e.svc.Query(ctx, e.user(), query.Request{Filter: qFilter(qNode(field, query.OpIsEmpty, nil))}, false, nil)
+		_, err := e.svc.QueryScoped(ctx, e.user(), query.Request{Filter: qFilter(qNode(field, query.OpIsEmpty, nil))}, application.ScopeMine, nil, "")
 		raw, _ := json.Marshal(err.Error())
 		return string(raw)
 	}
 	if probe("assignee") != probe("nonexistent") || probe("queue") != probe("nonexistent") || probe("routing_team") != probe("nonexistent") {
 		t.Errorf("routing fields answer differently from unknown fields: %s %s", probe("assignee"), probe("nonexistent"))
 	}
-	if _, err := e.svc.Query(ctx, e.user(), query.Request{Sort: []query.SortSpec{{Field: "assignee", Dir: "asc"}}}, false, nil); err == nil {
+	if _, err := e.svc.QueryScoped(ctx, e.user(), query.Request{Sort: []query.SortSpec{{Field: "assignee", Dir: "asc"}}}, application.ScopeMine, nil, ""); err == nil {
 		t.Error("employee sorted by assignee")
 	}
 	// The plain parameters keep their old meaning: an employee's routing filters are ignored, staff's apply.
@@ -125,17 +125,17 @@ func TestTicketRoutingFieldsAreAbsentForEmployees(t *testing.T) {
 		t.Errorf("employee compat nodes %v", compat)
 	}
 	byAgent, _ := e.svc.CompatNodes(ctx, e.staff(), application.Filter{AssigneeID: e.agent})
-	page, err := e.svc.Query(ctx, e.staff(), query.Request{Limit: 100}, true, byAgent)
+	page, err := e.svc.QueryScoped(ctx, e.staff(), query.Request{Limit: 100}, application.ScopeAll, byAgent, "")
 	if err != nil || !qIDs(page)[tk.ID] {
 		t.Errorf("staff filter by assignee: %v %v", qIDs(page), err)
 	}
 	closed, _ := e.svc.CompatNodes(ctx, e.staff(), application.Filter{Status: "closed"})
-	page, err = e.svc.Query(ctx, e.staff(), query.Request{Limit: 100}, true, closed)
+	page, err = e.svc.QueryScoped(ctx, e.staff(), query.Request{Limit: 100}, application.ScopeAll, closed, "")
 	if err != nil || qIDs(page)[tk.ID] {
 		t.Errorf("status compat: %v %v", qIDs(page), err)
 	}
 	// Employees never receive the queue in results.
-	page, _ = e.svc.Query(ctx, e.user(), query.Request{Limit: 10}, false, nil)
+	page, _ = e.svc.QueryScoped(ctx, e.user(), query.Request{Limit: 10}, application.ScopeMine, nil, "")
 	for _, it := range page.Items {
 		if it.QueueTeamID != nil {
 			t.Error("queue disclosed to an employee")
@@ -152,7 +152,7 @@ func TestTicketQueryKeysetOverRealTickets(t *testing.T) {
 	seen := map[string]bool{}
 	cursor := ""
 	for pages := 0; pages < 10; pages++ {
-		page, err := e.svc.Query(ctx, e.user(), query.Request{Limit: 3, Cursor: cursor, Sort: []query.SortSpec{{Field: "priority", Dir: "asc"}, {Field: "created_at", Dir: "desc"}}}, false, nil)
+		page, err := e.svc.QueryScoped(ctx, e.user(), query.Request{Limit: 3, Cursor: cursor, Sort: []query.SortSpec{{Field: "priority", Dir: "asc"}, {Field: "created_at", Dir: "desc"}}}, application.ScopeMine, nil, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -201,7 +201,7 @@ func TestTicketSearchFindsPartialWordsWithinScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"Etikett", "ETIKETTEN", "kettendru"} {
-		page, err := e.svc.Query(ctx, e.user(), query.Request{Limit: 10, Search: text}, false, nil)
+		page, err := e.svc.QueryScoped(ctx, e.user(), query.Request{Limit: 10, Search: text}, application.ScopeMine, nil, "")
 		if err != nil {
 			t.Fatalf("%q: %v", text, err)
 		}
@@ -209,7 +209,7 @@ func TestTicketSearchFindsPartialWordsWithinScope(t *testing.T) {
 			t.Errorf("%q found %v; want only the caller's own ticket", text, got)
 		}
 	}
-	if page, err := e.svc.Query(ctx, e.user(), query.Request{Limit: 10, Search: "Etikett%"}, false, nil); err != nil || len(page.Items) != 0 {
+	if page, err := e.svc.QueryScoped(ctx, e.user(), query.Request{Limit: 10, Search: "Etikett%"}, application.ScopeMine, nil, ""); err != nil || len(page.Items) != 0 {
 		t.Errorf("a LIKE wildcard must be literal: %d items, %v", len(page.Items), err)
 	}
 }
