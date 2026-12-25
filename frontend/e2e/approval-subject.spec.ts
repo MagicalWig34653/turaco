@@ -29,7 +29,38 @@ const subjects = [
   },
 ];
 
-async function openApproval(page: Page, type: string, api: string, subjectStatus: number) {
+const session = {
+  id: subjectId,
+  reference: 'RA-2026-0001',
+  deviceId: '00000000-0000-7000-8000-0000000000d1',
+  ticketId: '00000000-0000-7000-8000-0000000000e1',
+  provider: 'rustdesk',
+  mode: 'attended',
+  status: 'requested',
+  initiatedBy: '00000000-0000-7000-8000-000000000002',
+  approvalId,
+  consent: 'pending',
+  expiresAt: '2030-01-01T00:00:00Z',
+  version: 1,
+  createdAt: '2026-01-01T00:00:00Z',
+};
+
+async function signIn(page: Page) {
+  await page.goto('/');
+  await page.getByLabel('Username or email').fill('ada');
+  await page.getByLabel('Password').fill('correct horse battery');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('navigation').first()).toBeVisible();
+}
+
+async function openApproval(
+  page: Page,
+  type: string,
+  api: string,
+  subjectStatus: number,
+  body: object = {},
+  subjectLabel = 'Sample subject',
+) {
   await mockApi(page);
   await page.route(
     (url) => url.pathname === `/api/v1/approvals/${approvalId}`,
@@ -39,7 +70,7 @@ async function openApproval(page: Page, type: string, api: string, subjectStatus
           id: approvalId,
           subjectType: type,
           subjectId,
-          subjectLabel: 'Sample subject',
+          subjectLabel,
           stepIndex: 0,
           status: 'pending',
           approverUserId: '00000000-0000-7000-8000-000000000001',
@@ -57,14 +88,10 @@ async function openApproval(page: Page, type: string, api: string, subjectStatus
     (route) =>
       route.fulfill({
         status: subjectStatus,
-        json: subjectStatus === 200 ? {} : { error: { code: 'x.not_found', message: 'x' } },
+        json: subjectStatus === 200 ? body : { error: { code: 'x.not_found', message: 'x' } },
       }),
   );
-  await page.goto('/');
-  await page.getByLabel('Username or email').fill('ada');
-  await page.getByLabel('Password').fill('correct horse battery');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('navigation').first()).toBeVisible();
+  await signIn(page);
   await page.goto(`/approvals/${approvalId}`);
   await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible();
 }
@@ -114,4 +141,49 @@ test.describe('Approval subject', () => {
     await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText('You cannot open this change.');
   });
+});
+
+const deploymentId = '00000000-0000-7000-8000-0000000000c1';
+const ringApi = `/deployment-ring-runs/${subjectId}`;
+
+test.describe('Ring approval subject', () => {
+  test('links to the deployment the ring belongs to', async ({ page }) => {
+    await openApproval(page, 'deployment_ring', ringApi, 200, { deploymentId });
+    await expect(page.getByRole('link', { name: 'Open deployment plan' })).toHaveAttribute(
+      'href',
+      `/deployments/${deploymentId}`,
+    );
+  });
+
+  test('explains a deployment the approver may not read', async ({ page }) => {
+    await openApproval(page, 'deployment_ring', ringApi, 404);
+    await expect(page.getByRole('main')).toContainText('You cannot open the deployment');
+    await expect(page.getByRole('link', { name: 'Open deployment plan' })).toHaveCount(0);
+  });
+
+  test('names the ring in the reader’s language', async ({ page }) => {
+    await openApproval(page, 'deployment_ring', ringApi, 404, {}, 'DEP-2026-0001 ring 2');
+    await expect(page.getByRole('heading', { name: 'DEP-2026-0001, ring 2' })).toBeVisible();
+  });
+});
+
+test.describe('Remote session page', () => {
+  for (const [permission, link, href] of [
+    ['remote_access.admin', 'Back to approvals', '/approvals'],
+    ['remote_access.view', 'Back to sessions', '/remote-access/sessions'],
+  ]) {
+    test(`offers a way back that ${permission} may open`, async ({ page }) => {
+      await mockApi(page, { permissions: [permission], modules: ['remoteaccess'] });
+      await page.route(
+        (url) => url.pathname === `/api/v1/remote-access/sessions/${subjectId}`,
+        (route) => route.fulfill({ json: { session, transitions: [] } }),
+      );
+      await signIn(page);
+      await page.goto(`/remote-access/sessions/${subjectId}`);
+      await expect(page.getByRole('main').getByRole('link', { name: link })).toHaveAttribute(
+        'href',
+        href,
+      );
+    });
+  }
 });
