@@ -312,7 +312,7 @@ func TestStatusLifecycleRevokesSessionsAndTokens(t *testing.T) {
 	ctx := context.Background()
 	u := f.local("Bob")
 	sessions := authentication.NewService(f.pool, authentication.Config{IdleTimeout: time.Hour, AbsoluteTimeout: time.Hour}, nil)
-	if _, _, err := sessions.Create(ctx, u.ID, "ldap", "corr-"+f.pfx); err != nil {
+	if _, _, err := sessions.CreateLogin(ctx, authentication.LoginSession{UserID: u.ID, AuthMethod: "ldap", CorrelationID: "corr-" + f.pfx}); err != nil {
 		t.Fatal(err)
 	}
 	link, err := f.repo.IssueCredentialLink(ctx, f.caller(""), u.ID, application.CredentialInvitation)

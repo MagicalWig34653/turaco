@@ -91,13 +91,6 @@ func ParseSnapshot(raw []byte) (Definition, error) {
 	return d, nil
 }
 
-// ValidateAnswers checks answers against a definition (see
-// application.ValidateAnswers) and returns the normalized answers and the
-// typed references.
-func ValidateAnswers(ctx context.Context, d Definition, answers map[string]any, users UserLookup, products ProductLookup) (map[string]any, []Reference, error) {
-	return application.ValidateAnswers(ctx, d, answers, users, products)
-}
-
 func ValidateRequestAnswers(ctx context.Context, d Definition, answers map[string]any, users UserLookup, products ProductLookup, locations LocationLookup, assets AssetLookup, requesterID string, viewAssets bool) (map[string]any, []Reference, error) {
 	return application.ValidateRequestAnswers(ctx, d, answers, users, products, locations, assets, requesterID, viewAssets)
 }

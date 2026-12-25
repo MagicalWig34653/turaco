@@ -40,7 +40,7 @@ func newTestService(t *testing.T) (*Service, *fakeClock, *pgxpool.Pool) {
 
 func mustCreate(t *testing.T, s *Service) (string, Session) {
 	t.Helper()
-	tok, sess, err := s.Create(context.Background(), testUser, "password", "corr-1")
+	tok, sess, err := s.CreateLogin(context.Background(), LoginSession{UserID: testUser, AuthMethod: "password", CorrelationID: "corr-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,10 +64,10 @@ func TestCreateAndAuthenticate(t *testing.T) {
 
 func TestCreateValidation(t *testing.T) {
 	s, _, _ := newTestService(t)
-	if _, _, err := s.Create(context.Background(), "nope", "password", "c"); err == nil {
+	if _, _, err := s.CreateLogin(context.Background(), LoginSession{UserID: "nope", AuthMethod: "password", CorrelationID: "c"}); err == nil {
 		t.Fatal("expected error for bad user id")
 	}
-	if _, _, err := s.Create(context.Background(), testUser, "", "c"); err == nil {
+	if _, _, err := s.CreateLogin(context.Background(), LoginSession{UserID: testUser, AuthMethod: "", CorrelationID: "c"}); err == nil {
 		t.Fatal("expected error for empty auth method")
 	}
 }

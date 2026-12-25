@@ -163,20 +163,3 @@ func neededBy(name string) []string {
 	}
 	return nil
 }
-
-// MissingNeeds returns, for each permission of set that has companions, the companions that are not in set.
-func MissingNeeds(set []string) map[string][]string {
-	have := map[string]struct{}{}
-	for _, p := range set {
-		have[p] = struct{}{}
-	}
-	out := map[string][]string{}
-	for _, p := range set {
-		for _, need := range neededBy(p) {
-			if _, ok := have[need]; !ok {
-				out[p] = append(out[p], need)
-			}
-		}
-	}
-	return out
-}

@@ -235,7 +235,7 @@ func TestEmergencySetPassword(t *testing.T) {
 	// An open session of the account ends with the password change.
 	ctx := context.Background()
 	svc := authentication.NewService(f.pool, authentication.Config{IdleTimeout: time.Hour, AbsoluteTimeout: time.Hour}, nil)
-	token, _, err := svc.Create(ctx, before.UserID, "emergency", "t")
+	token, _, err := svc.CreateLogin(ctx, authentication.LoginSession{UserID: before.UserID, AuthMethod: "emergency", CorrelationID: "t"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,8 +301,8 @@ func TestEmergencyEnableDisable(t *testing.T) {
 	}
 
 	svc := authentication.NewService(f.pool, authentication.Config{IdleTimeout: time.Hour, AbsoluteTimeout: time.Hour}, nil)
-	token1, _, _ := svc.Create(ctx, cred.UserID, "emergency", "t")
-	token2, _, _ := svc.Create(ctx, cred.UserID, "emergency", "t")
+	token1, _, _ := svc.CreateLogin(ctx, authentication.LoginSession{UserID: cred.UserID, AuthMethod: "emergency", CorrelationID: "t"})
+	token2, _, _ := svc.CreateLogin(ctx, authentication.LoginSession{UserID: cred.UserID, AuthMethod: "emergency", CorrelationID: "t"})
 	if err := f.run("", "disable", "--login", f.login); err != nil {
 		t.Fatal(err)
 	}
