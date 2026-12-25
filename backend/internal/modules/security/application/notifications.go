@@ -176,12 +176,6 @@ func NewNotifications(store Store, dir Directory, holders PermissionHolders, per
 // WithClock sets the clock for deterministic reminder tests.
 func (n *Notifications) WithClock(now func() time.Time) *Notifications { n.now = now; return n }
 
-// WithChunk overrides the number of candidates per consumer run (tests).
-func (n *Notifications) WithChunk(chunk int) *Notifications {
-	n.chunk = chunk
-	return n
-}
-
 // OnAdvisoryPublished tells security.manage holders (candidates: active Users, each checked against
 // their effective permissions including Directory Group assignments) that an Advisory
 // became applicable; the User who marked it is not told. It consumes SecurityAdvisoryPublished and its

@@ -152,9 +152,6 @@ var knownColumns = map[string][]string{
 	ImportDepartments: {"code", "name", "parent_code"},
 }
 
-// ImportColumns returns the known columns of an import kind.
-func ImportColumns(kind string) []string { return append([]string(nil), knownColumns[kind]...) }
-
 // ValidImportOptions checks kind, match key and mode together and returns the effective match key.
 func ValidImportOptions(kind, matchKey, mode string) (string, error) {
 	if _, ok := knownColumns[kind]; !ok {

@@ -24,11 +24,6 @@ func (c *syncClock) now() time.Time {
 	defer c.mu.Unlock()
 	return c.t
 }
-func (c *syncClock) advance(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.t = c.t.Add(d)
-}
 
 func randHex(n int) string {
 	b := make([]byte, n)

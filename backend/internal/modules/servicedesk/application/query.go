@@ -221,16 +221,6 @@ const (
 	ScopeAuto
 )
 
-// Query runs a filter over the tickets the caller may see: all tickets for
-// staff with all=true, otherwise those the caller reported or is affected by.
-func (s *Service) Query(ctx context.Context, p Principal, req query.Request, all bool, compat []query.Node) (query.Page[Ticket], error) {
-	scope := ScopeMine
-	if all {
-		scope = ScopeAll
-	}
-	return s.QueryScoped(ctx, p, req, scope, compat, "")
-}
-
 // routingFields are the fields whose value differs per row for a caller who sees only some Queues. The SLA fields
 // belong to them: the state of an own Ticket in a Queue the caller does not view stays undisclosed.
 var routingFields = []string{"queue", "routing_team", "assignee", "sla_response_due_at", "sla_resolution_due_at", "sla_state",

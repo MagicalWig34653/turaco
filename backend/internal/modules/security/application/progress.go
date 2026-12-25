@@ -44,14 +44,6 @@ func ResidualRisk(severity string, probable, potential int) string {
 	}
 	return "low"
 }
-func liveFinding(status string) bool {
-	for _, v := range append(append([]string{}, openFinding...), FindingRiskAccepted) {
-		if status == v {
-			return true
-		}
-	}
-	return false
-}
 
 // FindingAggregate is a Security-owned snapshot of counts; Tasks and Changes remain live.
 type FindingAggregate struct {

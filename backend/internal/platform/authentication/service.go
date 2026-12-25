@@ -95,12 +95,6 @@ func NewService(pool *pgxpool.Pool, cfg Config, now func() time.Time) *Service {
 // clock returns the current time truncated to PostgreSQL's microsecond precision.
 func (s *Service) clock() time.Time { return s.now().UTC().Truncate(time.Microsecond) }
 
-// Create issues a new session with a fresh token and audits it atomically.
-// The raw token is returned only here and is never persisted or logged.
-func (s *Service) Create(ctx context.Context, userID, authMethod, correlationID string) (string, Session, error) {
-	return s.create(ctx, LoginSession{UserID: userID, AuthMethod: authMethod, CorrelationID: correlationID})
-}
-
 // LoginSession describes a session created by a login.
 type LoginSession struct {
 	UserID        string

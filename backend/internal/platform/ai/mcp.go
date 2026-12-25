@@ -95,7 +95,7 @@ func (s *Service) MCPCall(ctx context.Context, p MCPPrincipal, name string, args
 		}
 		return MCPCallResult{}, ErrMCPUnknownTool
 	}
-	out, err := s.execTool(WithAllowedClasses(ctx, p.Client.AllowedDataClasses), c, ex, offered, ToolCall{ID: "mcp", Name: name, Arguments: args})
+	out, err := s.execTool(ctx, c, ex, offered, ToolCall{ID: "mcp", Name: name, Arguments: args})
 	if err != nil {
 		_, _ = s.store.Settle(ctx, resv, 0, 0, 0)
 		return MCPCallResult{}, err

@@ -27,7 +27,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Confidence says where a relationship comes from.
@@ -230,11 +229,6 @@ func checkNode(n Node) (Node, error) {
 		return Node{}, fmt.Errorf("%w: node must have a type and a UUID", ErrInvalid)
 	}
 	return Node{Type: n.Type, ID: strings.ToLower(n.ID)}, nil
-}
-
-func isUnique(err error) bool {
-	var pg *pgconn.PgError
-	return errors.As(err, &pg) && pg.Code == "23505"
 }
 
 // Link creates the relationship, or returns the current one when it exists
