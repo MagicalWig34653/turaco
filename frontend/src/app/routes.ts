@@ -366,7 +366,6 @@ export const appRoutes: readonly AppRoute[] = [
     id: 'remoteAccessSessionDetail',
     pattern: '/remote-access/sessions/:id',
     titleKey: 'remoteaccess.sessionTitle',
-    requiresAny: remoteAccessPermissions,
   },
   {
     id: 'endpointFindings',
