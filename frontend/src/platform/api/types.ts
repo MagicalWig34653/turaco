@@ -4,6 +4,8 @@ export type AuthMethods = {
   password: boolean;
   kerberos: boolean;
   emergency: boolean;
+  /** Local accounts are enabled (ADR-0034); absent on servers that do not report it. */
+  local?: boolean;
   /** Sign-in with Microsoft Entra ID is configured; absent on servers that do not report it. */
   entra?: boolean;
 };

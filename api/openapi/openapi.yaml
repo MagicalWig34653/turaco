@@ -8812,7 +8812,7 @@ paths:
     post:
       operationId: login
       summary: Log in with a directory username or email and password.
-      description: "Verifies the password by binding to the directory as the synced account (LDAPS/StartTLS). On success a new session cookie is set and any session carried by the request is revoked. Every credential failure answers the same 401 after a minimum response time. Requests must be same-origin. See docs/security/identity-access-design.md §6."
+      description: "Verifies the password by binding to the directory as the synced account (LDAPS/StartTLS). On success a new session cookie is set and any session carried by the request is revoked. With AUTH_LOCAL_LOGIN_ENABLED=true an email address that is no directory account is verified as a local account instead, with the rules of /auth/local-login (same throttling keys, account lock and audit actions; one request counts once). Every credential failure answers the same 401 after a minimum response time. Requests must be same-origin. See docs/security/identity-access-design.md §6."
       requestBody:
         required: true
         content:

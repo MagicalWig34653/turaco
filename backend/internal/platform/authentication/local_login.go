@@ -46,6 +46,12 @@ func (h *loginHandler) localLogin(w http.ResponseWriter, r *http.Request) {
 	if !h.reserve(w, r, a, a.ipKey, true) {
 		return
 	}
+	h.signInLocal(w, r, a, identifier, req.Password)
+}
+
+// signInLocal verifies a local account and creates its session. The caller has already reserved the source
+// budget of the request.
+func (h *loginHandler) signInLocal(w http.ResponseWriter, r *http.Request, a attempt, identifier, password string) {
 	userID, found, err := h.localDir.FindLocalAccount(r.Context(), identifier)
 	if err != nil {
 		writeInternal(h.logger, w, r, err)
@@ -71,7 +77,7 @@ func (h *loginHandler) localLogin(w http.ResponseWriter, r *http.Request) {
 	if haveCred && cred.PasswordHash != nil {
 		hash = *cred.PasswordHash
 	}
-	match, err := VerifyLocalPasswordHash(r.Context(), hash, req.Password, h.cfg.LocalHashWait)
+	match, err := VerifyLocalPasswordHash(r.Context(), hash, password, h.cfg.LocalHashWait)
 	if errors.Is(err, ErrHashBusy) {
 		h.logger.WarnContext(r.Context(), "local login: no hash capacity", "request_id", httpx.RequestID(w), "client_ip", a.ip)
 		w.Header().Set("Retry-After", "5")

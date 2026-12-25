@@ -1,7 +1,13 @@
 import type { Page, Route } from '@playwright/test';
 
 export type MockOptions = {
-  methods?: { password: boolean; kerberos: boolean; emergency: boolean; entra?: boolean };
+  methods?: {
+    password: boolean;
+    kerberos: boolean;
+    emergency: boolean;
+    local?: boolean;
+    entra?: boolean;
+  };
   /** Credentials accepted by POST /api/v1/auth/login. */
   validLogin?: { identifier: string; password: string };
   permissions?: string[];
@@ -49,6 +55,9 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<Mo
             displayName: 'Ada Admin',
             locale: 'en',
           });
+        case 'POST /auth/credential-tokens/redeem':
+          return route.fulfill({ status: 204 });
+        case 'POST /auth/local-login':
         case 'POST /auth/login': {
           const body = request.postDataJSON() as { identifier?: string; password?: string };
           if (body.identifier === valid.identifier && body.password === valid.password) {
