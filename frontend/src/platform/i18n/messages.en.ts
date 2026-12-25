@@ -1907,8 +1907,11 @@ export const en = {
   'approvals.changeNoAccess':
     'You cannot open this change. That needs permission to view changes; your administrator can grant it.',
   'approvals.openInitiative': 'Open the initiative',
+  'approvals.ringSuffix': ', ring {position}',
+  'approvals.ringNoAccess':
+    'You cannot open the deployment behind this ring. Approving lets it continue past the named ring. Viewing it needs read access to deployments. Your administrator can grant it.',
   'approvals.initiativeNoAccess':
-    'You cannot open this initiative. As an approver you see it only while it awaits a decision; afterwards it needs permission to view initiatives.',
+    'You cannot open this initiative. As an approver you see it only while it awaits a decision; afterwards it needs permission to view initiatives. Your administrator can grant it.',
   'approvals.openRemoteSession': 'Open the remote session',
   'approvals.remoteSessionNoAccess':
     'You cannot open this remote session. That needs permission to view remote sessions; your administrator can grant it.',

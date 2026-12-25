@@ -41,6 +41,7 @@ func registerDeployments(route func(string, func(http.Handler) http.Handler, htt
 	route("GET /api/v1/deployments", session, h.listDeployments)
 	route("POST /api/v1/deployments", manage, h.createDeployment)
 	route("GET /api/v1/deployments/{id}", session, h.getDeployment)
+	route("GET /api/v1/deployment-ring-runs/{id}", session, h.getRingRun)
 	route("PATCH /api/v1/deployments/{id}", manage, h.updateDeployment)
 	route("POST /api/v1/deployments/{id}/rings", manage, h.addRing)
 	route("POST /api/v1/deployments/{id}/rings/reorder", manage, h.reorderRings)
@@ -371,6 +372,17 @@ func (h *handler) listDeployments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{"items": mapItems(res.Items, toDeployment), "nextCursor": res.NextCursor})
+}
+
+func (h *handler) getRingRun(w http.ResponseWriter, r *http.Request) {
+	id, err := h.svc.DeploymentOfRingRun(r.Context(), principal(r), r.PathValue("id"))
+	if err != nil {
+		h.deploymentFail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, struct {
+		DeploymentID string `json:"deploymentId"`
+	}{id})
 }
 
 func (h *handler) getDeployment(w http.ResponseWriter, r *http.Request) {

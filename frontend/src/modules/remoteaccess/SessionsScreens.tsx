@@ -15,6 +15,7 @@ import { Card, Skeleton } from '../../platform/ui/Workspace';
 import { useFilterQuery } from '../../platform/ui/useFilterQuery';
 import { remoteAccessApi } from './api';
 import { reasonKey, sessionFacts } from './model';
+import { remoteAccessPermissions } from './model';
 import { SessionPanel, SessionStatusBadge, UserName } from './SessionPanel';
 import { sessionStatuses, type RemoteSession, type Transition } from './types';
 
@@ -185,6 +186,9 @@ export function SessionsScreen() {
 
 export function SessionDetailScreen({ id }: { id: string }) {
   const { t, locale } = useI18n();
+  const { can } = useSession();
+  // Approvers may open a session without the right to the list, so they go back to their approvals.
+  const listable = remoteAccessPermissions.some(can);
   const loaded = useAsync((signal) => remoteAccessApi.session(id, signal), [id]);
   if (loaded.error) return <ApiErrorAlert error={loaded.error} onRetry={loaded.reload} />;
   if (!loaded.data)
@@ -219,7 +223,9 @@ export function SessionDetailScreen({ id }: { id: string }) {
     <>
       <PageHeader title={s.reference} />
       <p>
-        <Link to="/remote-access/sessions">{t('remoteaccess.back')}</Link>
+        <Link className="section-link" to={listable ? '/remote-access/sessions' : '/approvals'}>
+          {t(listable ? 'remoteaccess.back' : 'approvals.back')}
+        </Link>
       </p>
       <Card title={t('remoteaccess.card.title')} className="ra-card">
         <h2>{t('remoteaccess.card.title')}</h2>

@@ -497,6 +497,7 @@ type DeploymentStore interface {
 	PackageGateTx(ctx context.Context, tx pgx.Tx, versionID string) (closed, published bool, err error)
 	GetDeployment(ctx context.Context, id string) (Deployment, error)
 	Rings(ctx context.Context, deploymentID string) ([]DeploymentRing, error)
+	RingRunDeploymentID(ctx context.Context, runID string) (string, error)
 	DeploymentTransitions(ctx context.Context, deploymentID string) ([]DeploymentTransition, error)
 	ListDeployments(ctx context.Context, f DeploymentFilter) (DeploymentResult, error)
 	// ActiveDeploymentsOfProduct returns up to limit Deployments of the product's versions in one of statuses,

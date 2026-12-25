@@ -17,6 +17,7 @@ import { RequestDetail } from '../requests/RequestDetail';
 import { approvalsApi } from './api';
 import { refetchDelayMs, shouldRefetchRequest } from './decisionModel';
 import { ApprovalStatusBadge } from './ApprovalsScreen';
+import { subjectTitle } from './subjectTitle';
 import { isLinkedSubjectType, SubjectLink } from './SubjectLink';
 import type { Approval } from './types';
 
@@ -116,7 +117,7 @@ export function ApprovalDetailScreen({ id }: { id: string }) {
   return (
     <>
       <PageHeader
-        title={current.subjectLabel}
+        title={subjectTitle(current, t)}
         actions={
           current.status === 'pending' ? (
             <>

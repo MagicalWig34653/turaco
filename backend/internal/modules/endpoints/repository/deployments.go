@@ -272,6 +272,18 @@ func (r *Repository) Rings(ctx context.Context, deploymentID string) ([]applicat
 	return r.rings(ctx, r.q(ctx), deploymentID)
 }
 
+func (r *Repository) RingRunDeploymentID(ctx context.Context, runID string) (string, error) {
+	var id string
+	err := r.q(ctx).QueryRow(ctx, `SELECT deployment_id::text FROM endpoints.deployment_ring_runs WHERE id = $1::uuid`, runID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", application.ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("read ring run: %w", err)
+	}
+	return id, nil
+}
+
 func (r *Repository) ringTx(ctx context.Context, tx pgx.Tx, id string) (application.DeploymentRing, error) {
 	g, err := scanRing(tx.QueryRow(ctx, `SELECT `+ringColumns+ringFrom+` WHERE rg.id = $1::uuid`, id))
 	if err != nil {

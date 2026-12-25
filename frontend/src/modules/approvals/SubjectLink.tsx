@@ -1,33 +1,55 @@
 import { useEffect, useState } from 'react';
 import { useAsync } from '../../platform/api/useAsync';
 import { useI18n } from '../../platform/i18n/I18nProvider';
+import type { MessageKey } from '../../platform/i18n/messages.en';
 import { Link } from '../../platform/router/Router';
 import { ApiErrorAlert } from '../../platform/ui/ApiErrorAlert';
 import { changesApi } from '../changes/api';
+import { deploymentsApi } from '../deployments/api';
 import { planningApi } from '../planning/api';
 import { remoteAccessApi } from '../remoteaccess/api';
 import { maxRefetches, refetchDelayMs } from './decisionModel';
 
+type Subject = {
+  /** Resolves to the path of the subject's page, and fails if the caller may not read it. */
+  load: (id: string, signal: AbortSignal) => Promise<string>;
+  open: MessageKey;
+  noAccess: MessageKey;
+};
+
+const page =
+  (path: string, read: (id: string, signal: AbortSignal) => Promise<unknown>) =>
+  async (id: string, signal: AbortSignal) => {
+    await read(id, signal);
+    return `${path}/${encodeURIComponent(id)}`;
+  };
+
 const subjects = {
   change: {
-    load: changesApi.get,
-    path: '/changes',
+    load: page('/changes', changesApi.get),
     open: 'approvals.openChange',
     noAccess: 'approvals.changeNoAccess',
   },
   initiative: {
-    load: planningApi.get,
-    path: '/initiatives',
+    load: page('/initiatives', planningApi.get),
     open: 'approvals.openInitiative',
     noAccess: 'approvals.initiativeNoAccess',
   },
   remote_access_session: {
-    load: remoteAccessApi.session,
-    path: '/remote-access/sessions',
+    load: page('/remote-access/sessions', remoteAccessApi.session),
     open: 'approvals.openRemoteSession',
     noAccess: 'approvals.remoteSessionNoAccess',
   },
-} as const;
+  // A ring approval points at the ring, whose page is the Deployment it belongs to.
+  deployment_ring: {
+    load: async (id: string, signal: AbortSignal) => {
+      const { deploymentId } = await deploymentsApi.ofRingRun(id, signal);
+      return `/deployments/${encodeURIComponent(deploymentId)}`;
+    },
+    open: 'approvals.openDeployment',
+    noAccess: 'approvals.ringNoAccess',
+  },
+} satisfies Record<string, Subject>;
 
 export type LinkedSubjectType = keyof typeof subjects;
 
@@ -52,7 +74,7 @@ export function SubjectLink({
   const { t } = useI18n();
   const subject = subjects[type];
   const [rechecks, setRechecks] = useState(0);
-  const probe = useAsync<unknown>((signal) => subject.load(id, signal), [type, id]);
+  const probe = useAsync((signal) => subject.load(id, signal), [type, id]);
   const readable = probe.data !== undefined;
   const { loading, reload } = probe;
   useEffect(() => {
@@ -73,7 +95,9 @@ export function SubjectLink({
   }
   return (
     <p>
-      <Link to={`${subject.path}/${encodeURIComponent(id)}`}>{t(subject.open)}</Link>
+      <Link className="section-link" to={probe.data ?? ''}>
+        {t(subject.open)}
+      </Link>
     </p>
   );
 }

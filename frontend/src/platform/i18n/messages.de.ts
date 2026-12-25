@@ -1967,8 +1967,11 @@ export const de: Record<MessageKey, string> = {
   'approvals.changeNoAccess':
     'Sie können diese Änderung nicht öffnen. Dafür brauchen Sie das Leserecht für Änderungen; Ihre Administration kann es vergeben.',
   'approvals.openInitiative': 'Initiative öffnen',
+  'approvals.ringSuffix': ', Ring {position}',
+  'approvals.ringNoAccess':
+    'Sie können die zugehörige Verteilung nicht öffnen. Mit der Genehmigung darf sie nach dem genannten Ring fortgesetzt werden. Zum Ansehen ist das Leserecht für Verteilungen nötig. Ihre Administration kann es vergeben.',
   'approvals.initiativeNoAccess':
-    'Sie können diese Initiative nicht öffnen. Wer genehmigt, sieht sie nur, solange die Entscheidung offen ist; danach ist das Leserecht für Initiativen nötig.',
+    'Sie können diese Initiative nicht öffnen. Wer genehmigt, sieht sie nur, solange die Entscheidung offen ist; danach ist das Leserecht für Initiativen nötig. Ihre Administration kann es vergeben.',
   'approvals.openRemoteSession': 'Fernwartungssitzung öffnen',
   'approvals.remoteSessionNoAccess':
     'Sie können diese Fernwartungssitzung nicht öffnen. Dafür brauchen Sie das Leserecht für Fernwartungssitzungen; Ihre Administration kann es vergeben.',

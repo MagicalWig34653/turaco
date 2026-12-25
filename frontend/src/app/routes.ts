@@ -1,4 +1,5 @@
 import { pathEnabled, type ModuleEnabled } from '../platform/modules/model';
+import { remoteAccessPermissions } from '../modules/remoteaccess/model';
 import type { MessageKey } from '../platform/i18n/i18n';
 import { canAll, type CanFn } from '../platform/session/permissions';
 
@@ -169,12 +170,6 @@ export type AppRoute = {
   requiresAny?: readonly string[];
   nav?: NavGroup;
 };
-
-const remoteAccessPermissions = [
-  'remote_access.view',
-  'remote_access.start_attended',
-  'remote_access.view_sessions',
-] as const;
 
 const softwareViewPermissions = ['software.view', 'software.approve', 'software.package'] as const;
 
