@@ -1189,6 +1189,8 @@ export const en = {
   'login.identifier': 'Username or email',
   'login.identifier.hint': 'Directory username, DOMAIN\\username or email address',
   'login.email': 'Email address',
+  'login.identifier.hintWithLocal':
+    'Username or email address. Without a directory account, use your email address.',
   'login.password': 'Password',
   'login.submit': 'Sign in',
   'login.submitting': 'Signing in…',
@@ -1213,6 +1215,7 @@ export const en = {
   'login.error.temporarilyUnavailable':
     'Sign-in is temporarily unavailable. Please try again shortly.',
   'login.error.busy': 'The server is busy. Please try again in a few seconds.',
+  'login.error.invalidEmailRequest': 'Enter your email address and password.',
   'login.error.invalidRequest': 'Enter both a username and a password.',
   'login.error.methodUnavailable': 'This sign-in method is not available.',
   'login.error.network': 'The server could not be reached. Check your connection and try again.',
