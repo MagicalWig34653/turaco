@@ -1231,6 +1231,7 @@ export const de: Record<MessageKey, string> = {
     'Die Administration konnte nicht erstellt werden. Bitte versuchen Sie es später erneut.',
   'login.identifier': 'Benutzername oder E-Mail',
   'login.identifier.hint': 'Verzeichnis-Benutzername, DOMAIN\\Benutzername oder E-Mail-Adresse',
+  'login.email': 'E-Mail-Adresse',
   'login.password': 'Passwort',
   'login.submit': 'Anmelden',
   'login.submitting': 'Anmeldung läuft…',
@@ -1250,6 +1251,7 @@ export const de: Record<MessageKey, string> = {
   'login.sessionExpired': 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
   'login.noMethods':
     'Es ist keine Anmeldemethode konfiguriert. Wenden Sie sich an Ihre Administration.',
+  'login.error.invalidEmailCredentials': 'E-Mail-Adresse oder Passwort ist falsch.',
   'login.error.invalidCredentials': 'Benutzername oder Passwort ist falsch.',
   'login.error.tooManyAttempts':
     'Zu viele fehlgeschlagene Versuche. Bitte versuchen Sie es in {minutes} Minute(n) erneut.',

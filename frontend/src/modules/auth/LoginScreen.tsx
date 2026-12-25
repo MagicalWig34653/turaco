@@ -80,9 +80,13 @@ export function LoginScreen() {
       .finally(() => setKerberos('done'));
   }, [available, refresh]);
 
+  // Directory and local accounts share one form. The server tells them apart when both are enabled.
+  const passwordForm = Boolean(available && (available.password || available.local));
   const effectiveMode: Mode =
-    available && !available.password && available.emergency ? 'emergency' : mode;
+    available && !passwordForm && available.emergency ? 'emergency' : mode;
   const emergency = effectiveMode === 'emergency';
+  // Without a directory there are no usernames: local accounts sign in with their email address.
+  const emailOnly = Boolean(!emergency && available?.local && !available.password);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -91,7 +95,8 @@ export function LoginScreen() {
     setErrorText(null);
     try {
       if (emergency) await endpoints.emergencyLogin({ login: identifier, password });
-      else await endpoints.login({ identifier, password });
+      else if (available?.password) await endpoints.login({ identifier, password });
+      else await endpoints.localLogin({ identifier, password });
       setPassword('');
       await refresh();
     } catch (cause) {
@@ -100,7 +105,14 @@ export function LoginScreen() {
       const failure = loginErrorMessage(
         isApiError(cause) ? cause : { status: -1, retryAfterSeconds: undefined },
       );
-      setErrorText(t(failure.key, failure.params));
+      setErrorText(
+        t(
+          emailOnly && failure.key === 'login.error.invalidCredentials'
+            ? 'login.error.invalidEmailCredentials'
+            : failure.key,
+          failure.params,
+        ),
+      );
       passwordRef.current?.focus();
     } finally {
       setBusy(false);
@@ -163,8 +175,8 @@ export function LoginScreen() {
         ) : null}
 
         {available && kerberos !== 'trying' ? (
-          available.password || available.emergency || available.entra ? (
-            available.password || available.emergency ? (
+          passwordForm || available.emergency || available.entra ? (
+            passwordForm || available.emergency ? (
               <form onSubmit={(event) => void submit(event)} noValidate>
                 {emergency ? (
                   <Alert kind="warning">
@@ -175,8 +187,15 @@ export function LoginScreen() {
                 {errorText ? <Alert kind="error">{errorText}</Alert> : null}
                 <TextField
                   ref={identifierRef}
-                  label={emergency ? t('login.emergency.login') : t('login.identifier')}
-                  hint={emergency ? undefined : t('login.identifier.hint')}
+                  label={
+                    emergency
+                      ? t('login.emergency.login')
+                      : emailOnly
+                        ? t('login.email')
+                        : t('login.identifier')
+                  }
+                  hint={emergency || emailOnly ? undefined : t('login.identifier.hint')}
+                  inputMode={emailOnly ? 'email' : undefined}
                   value={identifier}
                   onChange={(event) => setIdentifier(event.target.value)}
                   autoComplete="username"
@@ -209,7 +228,7 @@ export function LoginScreen() {
                       ? t('login.emergency.submit')
                       : t('login.submit')}
                 </Button>
-                {available.emergency && available.password ? (
+                {available.emergency && passwordForm ? (
                   <p className="login-switch">
                     <Button
                       variant="secondary"

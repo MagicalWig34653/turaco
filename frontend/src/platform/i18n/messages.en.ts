@@ -1188,6 +1188,7 @@ export const en = {
   'firstAdmin.error.generic': 'The administrator could not be created. Please try again later.',
   'login.identifier': 'Username or email',
   'login.identifier.hint': 'Directory username, DOMAIN\\username or email address',
+  'login.email': 'Email address',
   'login.password': 'Password',
   'login.submit': 'Sign in',
   'login.submitting': 'Signing in…',
@@ -1203,6 +1204,7 @@ export const en = {
   'login.kerberos.trying': 'Trying Windows sign-in…',
   'login.sessionExpired': 'Your session has expired. Please sign in again.',
   'login.noMethods': 'No sign-in method is configured. Contact your administrator.',
+  'login.error.invalidEmailCredentials': 'The email address or password is incorrect.',
   'login.error.invalidCredentials': 'The username or password is incorrect.',
   'login.error.tooManyAttempts':
     'Too many failed attempts. Please try again in {minutes} minute(s).',

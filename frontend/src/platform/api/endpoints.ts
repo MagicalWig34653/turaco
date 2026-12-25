@@ -12,6 +12,8 @@ export function createEndpoints(client: ApiClient) {
     authMethods: (signal?: Signal) => client.get<AuthMethods>('/auth/methods', { signal }),
     login: (body: LoginRequest) =>
       client.post<void>('/auth/login', body, { skipUnauthorizedHandler: true }),
+    localLogin: (body: LoginRequest) =>
+      client.post<void>('/auth/local-login', body, { skipUnauthorizedHandler: true }),
     emergencyLogin: (body: EmergencyLoginRequest) =>
       client.post<void>('/auth/emergency-login', body, { skipUnauthorizedHandler: true }),
     kerberosLogin: (signal?: Signal) =>
