@@ -108,15 +108,6 @@ func New(gate ModuleGate, sources ...Source) (*Service, error) {
 	return &Service{sources: slices.Clone(sources), gate: gate}, nil
 }
 
-// Keys lists the registered source keys.
-func (s *Service) Keys() []string {
-	out := make([]string, len(s.sources))
-	for i, src := range s.sources {
-		out[i] = src.Key()
-	}
-	return out
-}
-
 // pick resolves the requested keys (all sources when empty) and drops the sources of disabled modules.
 func (s *Service) pick(ctx context.Context, keys []string) ([]Source, error) {
 	var out []Source

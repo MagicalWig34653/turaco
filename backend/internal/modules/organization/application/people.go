@@ -265,9 +265,6 @@ var statusReasons = map[string][]string{
 	OpReactivate:   {"returned", "mistake", "contract_renewed"},
 }
 
-// StatusReasons returns the allowed reason codes of a status operation.
-func StatusReasons(op string) []string { return append([]string(nil), statusReasons[op]...) }
-
 // Location kinds and limits.
 const (
 	LocationSite = "site"
@@ -540,7 +537,7 @@ func (p *People) SetManager(ctx context.Context, c Caller, id string, version in
 	return p.store.SetManager(ctx, c, id, version, managerID)
 }
 
-// ChangeStatus runs deactivate, reactivate or mark_departed. reason is a code of StatusReasons(op).
+// ChangeStatus runs deactivate, reactivate or mark_departed. reason is a code of statusReasons[op].
 func (p *People) ChangeStatus(ctx context.Context, c Caller, id string, version int, op, reason string) (User, error) {
 	if err := c.validate(); err != nil {
 		return User{}, err

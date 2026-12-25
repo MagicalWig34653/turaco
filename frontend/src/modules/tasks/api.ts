@@ -27,8 +27,6 @@ export const tasksApi = {
   /** Shared task order (due date, priority, id); paginate with the opaque nextCursor. */
   list: (filter: TaskFilter, cursor?: string, signal?: Signal) =>
     api.get<Page<Task>>('/tasks', { signal, query: { ...filter, limit: 50, cursor } }),
-  myWork: (cursor?: string, signal?: Signal) =>
-    api.get<Page<Task>>('/my-work', { signal, query: { limit: 50, cursor } }),
   get: (id: string, signal?: Signal) => api.get<Task>(`/tasks/${enc(id)}`, { signal }),
   create: (body: TaskCreateBody) => api.post<Task>('/tasks', body),
   update: (id: string, body: TaskUpdateBody) => api.patch<Task>(`/tasks/${enc(id)}`, body),

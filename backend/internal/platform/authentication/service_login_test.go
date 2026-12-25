@@ -12,7 +12,7 @@ import (
 func TestCreateLoginMaxLifetimeAndKeepsCreateCompatible(t *testing.T) {
 	s, clk, _ := newTestService(t)
 	s.cfg.AbsoluteTimeout = 8 * time.Hour
-	_, plain, err := s.Create(context.Background(), testUser, "password", "c")
+	_, plain, err := s.CreateLogin(context.Background(), LoginSession{UserID: testUser, AuthMethod: "password", CorrelationID: "c"})
 	if err != nil || !plain.AbsoluteExpiresAt.Equal(clk.t.Add(8*time.Hour)) {
 		t.Fatalf("Create: %+v, %v", plain, err)
 	}

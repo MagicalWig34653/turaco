@@ -92,17 +92,8 @@ func NewService(store *Store, reg *Registry, cfg Config) *Service {
 	return &Service{store: store, reg: reg, cfg: cfg, now: func() time.Time { return time.Now().UTC() }, cache: map[string]cachedProvider{}}
 }
 
-// WithClock replaces the clock (tests).
-func (s *Service) WithClock(now func() time.Time) *Service {
-	s.now = now
-	return s
-}
-
 // ModuleEnabled reports the startup gate AI_ENABLED.
 func (s *Service) ModuleEnabled() bool { return s.cfg.Enabled }
-
-// TenantID is the installation data plane id.
-func (s *Service) TenantID() string { return s.cfg.TenantID }
 
 // Registry returns the tool registry (reference generation).
 func (s *Service) Registry() *Registry { return s.reg }
@@ -370,7 +361,6 @@ func (s *Service) Turn(ctx context.Context, c Caller, in TurnInput) (TurnResult,
 	newMsgs := []Message{userMsg}
 	maxIter := st.MaxToolIterations
 	malformed, calls, proposals := 0, 0, 0
-	ctxWithClasses := WithAllowedClasses(ctx, rec.AllowedDataClasses)
 	for iter := 0; iter < maxIter; iter++ {
 		req := ChatRequest{System: systemPrompt, Messages: append(slices.Clone(se.Transcript), newMsgs...), Tools: defs, MaxOutputTokens: st.MaxOutputTokens}
 		// Heartbeat: the lease is renewed before every provider call; losing it ends the turn.
@@ -459,7 +449,7 @@ func (s *Service) Turn(ctx context.Context, c Caller, in TurnInput) (TurnResult,
 				if ferr != nil {
 					return TurnResult{}, ferr
 				}
-				if out, err = s.execTool(ctxWithClasses, fresh, ex, offered, call); err != nil {
+				if out, err = s.execTool(ctx, fresh, ex, offered, call); err != nil {
 					return TurnResult{}, err
 				}
 			}

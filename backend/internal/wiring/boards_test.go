@@ -285,8 +285,6 @@ func titles(c colCardsJSON, token string) []string {
 	return out
 }
 
-func eq(a []string, b ...string) bool { return strings.Join(a, ",") == strings.Join(b, ",") }
-
 var (
 	manage = []string{"tasks.manage"}
 	viewer = []string{"tasks.view"}

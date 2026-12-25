@@ -47,7 +47,7 @@ func TestHiddenReferenceCannotBeMatchedByARequester(t *testing.T) {
 	run := func(p application.Principal, req query.Request) map[string]bool {
 		t.Helper()
 		req.Limit = 100
-		page, err := e.svc.Query(ctx, p, req, false, nil)
+		page, err := e.svc.QueryScoped(ctx, p, req, application.ScopeMine, nil, "")
 		if err != nil {
 			t.Fatalf("query: %v", err)
 		}
@@ -74,7 +74,7 @@ func TestHiddenReferenceCannotBeMatchedByARequester(t *testing.T) {
 	if got := run(alice, query.Request{Filter: cond("reference", query.OpEquals, visible.Reference)}); !got[visible.ID] {
 		t.Error("the requester finds a Ticket by a number they know")
 	}
-	staff, err := e.svc.Query(ctx, e.global, query.Request{Limit: 100, Filter: cond("reference", query.OpEquals, moved.Reference)}, true, nil)
+	staff, err := e.svc.QueryScoped(ctx, e.global, query.Request{Limit: 100, Filter: cond("reference", query.OpEquals, moved.Reference)}, application.ScopeAll, nil, "")
 	if err != nil || len(staff.Items) != 1 || staff.Items[0].ID != hidden.ID {
 		t.Errorf("staff query = %+v %v", staff.Items, err)
 	}
@@ -365,7 +365,7 @@ func TestRequesterFindsOwnMovedTicketByTitleButNotByHiddenNumber(t *testing.T) {
 	}
 	find := func(text string) bool {
 		t.Helper()
-		page, err := e.svc.Query(ctx, alice, query.Request{Search: text, Limit: 50}, false, nil)
+		page, err := e.svc.QueryScoped(ctx, alice, query.Request{Search: text, Limit: 50}, application.ScopeMine, nil, "")
 		if err != nil {
 			t.Fatalf("query: %v", err)
 		}
