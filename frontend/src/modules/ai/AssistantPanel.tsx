@@ -5,7 +5,7 @@ import { Button } from '../../platform/ui/Button';
 import { Dialog } from '../../platform/ui/Dialog';
 import { useI18n } from '../../platform/i18n/I18nProvider';
 import { aiApi } from './api';
-import { consentBody, toolOutcomeKey } from './model';
+import { consentBody, recordName, toolOutcomeKey } from './model';
 import { ProposalCard } from './ProposalCard';
 import type { Proposal, ResourceRef, ScopeRequest, Status, Turn, UsageCounters } from './types';
 
@@ -47,7 +47,9 @@ export function AssistantPanel({
   const { t } = useI18n();
   const [text, setText] = useState('');
   const [id, setId] = useState<string>();
-  const [turns, setTurns] = useState<{ question: string; turn: Turn }[]>([]);
+  const [turns, setTurns] = useState<
+    { question: string; turn: Turn; context?: ResourceRef | undefined }[]
+  >([]);
   const [requests, setRequests] = useState<ScopeRequest[]>([]);
   // Latest known state of each proposal shown in this conversation, by id.
   const [proposals, setProposals] = useState<Record<string, Proposal>>({});
@@ -87,7 +89,7 @@ export function AssistantPanel({
     void run(async () => {
       const turn = await aiApi.message(value, id, context);
       setId(turn.conversationId);
-      setTurns((old) => [...old, { question: value, turn }]);
+      setTurns((old) => [...old, { question: value, turn, context }]);
       setRequests(turn.scopeRequests ?? []);
       setUsage(turn.usage);
       setRetry(false);
@@ -141,6 +143,8 @@ export function AssistantPanel({
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
   }
+  const name = (ref: { type: string; id: string }) =>
+    recordName(ref, context, ...turns.map((entry) => entry.context));
   if (!visible) return null;
   return (
     <Dialog title={t('ai.assistant')} onClose={onClose}>
@@ -162,7 +166,8 @@ export function AssistantPanel({
         )}
         {context && (
           <p>
-            {t('ai.context')}: {t(`ai.resource.${context.type}`)} {context.id}
+            {t('ai.context')}: {t(`ai.resource.${context.type}`)}{' '}
+            <span className={context.label ? 'ai-record' : undefined}>{name(context)}</span>
           </p>
         )}
         <Budget usage={usage} />
@@ -183,7 +188,7 @@ export function AssistantPanel({
                     <span>{tool.tool}</span>
                     {tool.target && (
                       <span>
-                        {t(`ai.resource.${tool.target.type}`)} {tool.target.id}
+                        {t(`ai.resource.${tool.target.type}`)} {name(tool.target)}
                       </span>
                     )}
                     <span>{t('ai.items', { count: tool.itemCount })}</span>
@@ -215,7 +220,7 @@ export function AssistantPanel({
                   request.resourceType === 'ticket' || request.resourceType === 'device'
                     ? t(`ai.resource.${request.resourceType}`)
                     : request.resourceType,
-                id: request.resourceId,
+                id: name({ type: request.resourceType, id: request.resourceId }),
               })}
             </p>
             <Button

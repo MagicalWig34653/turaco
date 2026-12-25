@@ -298,7 +298,7 @@ export function TicketsScreen({ scope }: { scope: 'mine' | 'all' }) {
             {
               id: 'ask-ai',
               label: t('ai.ask'),
-              onSelect: () => ai.open({ type: 'ticket', id: ticket.id }),
+              onSelect: () => ai.open({ type: 'ticket', id: ticket.id, label: ticket.reference }),
             },
           ]
         : []),

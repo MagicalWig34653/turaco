@@ -936,3 +936,30 @@ func TestLostTurnLeaseAbortsTheTurnAndCannotOverwrite(t *testing.T) {
 		t.Errorf("the superseded turn wrote to the transcript: %+v", msgs)
 	}
 }
+
+// The model must learn which record the UI context names, otherwise it cannot call a tool for it.
+func TestProviderRequestNamesTheContextRecord(t *testing.T) {
+	e := newEnv(t)
+	p := fake.Scripted(fake.Text("ok"), fake.Text("ok"))
+	e.provider.set(p)
+	c := e.staff()
+	id := newID()
+	res, err := turn(e, c, "", "Summarize this ticket", ticketRef(strings.ToUpper(id)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req := p.Requests()[0]; !strings.Contains(req.System, "ticket "+id) {
+		t.Fatalf("system prompt does not name the context ticket: %q", req.System)
+	}
+	// Without a context record nothing is added, and the user's own message stays untouched.
+	if _, err := turn(e, c, res.ConversationID, "Thanks"); err != nil {
+		t.Fatal(err)
+	}
+	req := p.Requests()[1]
+	if strings.Contains(req.System, id) {
+		t.Fatalf("system prompt names a record without context: %q", req.System)
+	}
+	if got := req.Messages[0].Content; got != "Summarize this ticket" {
+		t.Fatalf("user message changed: %q", got)
+	}
+}
