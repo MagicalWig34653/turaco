@@ -70,8 +70,11 @@ func TestAIStartsWithModuleSwitchesAndPreparesAndExecutesTheWriteTool(t *testing
 
 	zero := 0
 	admin := modules.Caller{UserID: agent, CorrelationID: corr, CanManage: true}
-	if _, err := mods.Disable(ctx, admin, "servicedesk", "not_needed", &zero); err != nil {
-		t.Fatal(err)
+	// Dependents first; the module of the write tool last.
+	for _, key := range []string{"planning", "security", "remoteaccess", "endpoints", "knowledge", "servicedesk"} {
+		if _, err := mods.Disable(ctx, admin, key, "not_needed", &zero); err != nil {
+			t.Fatalf("disable %s: %v", key, err)
+		}
 	}
 	time.Sleep(5 * time.Millisecond)
 	if _, err := tool.Write.Prepare(ctx, caller, input); !errors.Is(err, ai.ErrToolNotFound) {

@@ -64,23 +64,49 @@ func AIProviderFactory(secretDir string) ai.ProviderFactory {
 	}
 }
 
-// gateTools wraps tool handlers so a call into a switched-off module is "not found", exactly as for a record the caller
-// cannot see; nothing of the module is read. A registry read error fails the call.
+// gateTools wraps a tool's read handler, or a write tool's Prepare and Execute, so a call into a switched-off module is
+// "not found", exactly as for a record the caller cannot see; nothing of the module is read. A registry read error fails
+// the call. Replay stays open: it only reports an effect that was already committed.
 func gateTools(mods *modules.Service, key string, tools []ai.Tool) []ai.Tool {
 	if mods == nil {
 		return tools
 	}
+	require := func(ctx context.Context) error {
+		err := mods.Require(ctx, key)
+		if errors.Is(err, modules.ErrModuleDisabled) {
+			return ai.ErrToolNotFound
+		}
+		return err
+	}
 	out := make([]ai.Tool, len(tools))
 	for i, t := range tools {
-		inner := t.Handler
-		t.Handler = func(ctx context.Context, c ai.Caller, in json.RawMessage) (any, error) {
-			if err := mods.Require(ctx, key); err != nil {
-				if errors.Is(err, modules.ErrModuleDisabled) {
-					return nil, ai.ErrToolNotFound
+		if inner := t.Handler; inner != nil {
+			t.Handler = func(ctx context.Context, c ai.Caller, in json.RawMessage) (any, error) {
+				if err := require(ctx); err != nil {
+					return nil, err
 				}
-				return nil, err
+				return inner(ctx, c, in)
 			}
-			return inner(ctx, c, in)
+		}
+		if t.Write != nil {
+			w := *t.Write
+			if prepare := w.Prepare; prepare != nil {
+				w.Prepare = func(ctx context.Context, c ai.Caller, in json.RawMessage) (ai.Preparation, error) {
+					if err := require(ctx); err != nil {
+						return ai.Preparation{}, err
+					}
+					return prepare(ctx, c, in)
+				}
+			}
+			if execute := w.Execute; execute != nil {
+				w.Execute = func(ctx context.Context, c ai.Caller, in json.RawMessage, x ai.Execution) (ai.ExecutionResult, error) {
+					if err := require(ctx); err != nil {
+						return ai.ExecutionResult{}, err
+					}
+					return execute(ctx, c, in, x)
+				}
+			}
+			t.Write = &w
 		}
 		out[i] = t
 	}
