@@ -30,11 +30,11 @@ async function signIn(page: Page) {
   await page.getByLabel('Username or email').fill('ada');
   await page.getByLabel('Password').fill('correct horse battery');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('button', { name: 'Sign in' })).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Primary navigation' }).first()).toBeVisible();
 }
 
 test('a half-written report survives a look at a suggested article', async ({ page }) => {
-  await mockApi(page, { modules: ['knowledge'] });
+  await mockApi(page, { modules: ['assets', 'servicedesk', 'knowledge'] });
   await page.route(
     (url) => url.pathname.startsWith('/api/v1/knowledge-articles'),
     (route) =>
@@ -63,7 +63,10 @@ test('a half-written report survives a look at a suggested article', async ({ pa
 test('a waiting note that cannot be saved stays in the dialog and can be saved again', async ({
   page,
 }) => {
-  await mockApi(page, { permissions: ['tickets.view', 'tickets.manage'] });
+  await mockApi(page, {
+    modules: ['assets', 'servicedesk'],
+    permissions: ['tickets.view', 'tickets.manage'],
+  });
   let status = 'in_progress';
   let commentAttempts = 0;
   let holds = 0;
