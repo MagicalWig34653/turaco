@@ -530,7 +530,10 @@ function TicketWorkspace({ id }: { id: string }) {
           <StatusBadge tone="warning">{t('tickets.patientImpact')}</StatusBadge>
         ) : null}
       </div>
-      <PageHeader title={ticket.title} actions={<AskTuraco context={{ type: 'ticket', id }} />} />
+      <PageHeader
+        title={ticket.title}
+        actions={<AskTuraco context={{ type: 'ticket', id, label: ticket.reference }} />}
+      />
       <div className="incident-identities">
         <span>
           <Avatar name={name(ticket.reporterId)} />
