@@ -1,13 +1,14 @@
 package application
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"time"
 )
 
 // ListCursor is the keyset position of the shared task order (due date with none last, priority rank, id): the sort
-// key of the last returned task. The store decodes it; My Work (public) encodes it per item.
+// key of the last returned task. My Work (public) encodes it per item.
 type ListCursor struct {
 	Due  string `json:"d"`
 	Rank int    `json:"p"`
@@ -35,4 +36,24 @@ func EncodeCursor(t Task) string {
 	}
 	raw, _ := json.Marshal(c)
 	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
+// decodeCursor reads a cursor of EncodeCursor; anything else is ErrInvalidCursor.
+func decodeCursor(s string) (ListCursor, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil {
+		return ListCursor{}, ErrInvalidCursor
+	}
+	var c ListCursor
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&c); err != nil || c.Rank < 0 || c.Rank > 3 || !uuidPattern.MatchString(c.ID) {
+		return ListCursor{}, ErrInvalidCursor
+	}
+	if c.Due != "infinity" {
+		if _, err := time.Parse(time.RFC3339Nano, c.Due); err != nil {
+			return ListCursor{}, ErrInvalidCursor
+		}
+	}
+	return c, nil
 }

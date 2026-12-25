@@ -16,6 +16,28 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/database/dbtest"
 )
 
+// everything is a caller who sees all tasks.
+var everything = application.Principal{UserID: "00000000-0000-7000-8000-0000000000a1", ViewAll: true}
+
+// teamsDir is the part of the Directory the lists ask: the caller's Teams and names.
+type teamsDir struct {
+	application.Directory
+	teams []string
+}
+
+func (d teamsDir) CurrentTeamIDs(context.Context, string) ([]string, error) { return d.teams, nil }
+func (teamsDir) UserNames(context.Context, []string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+func (teamsDir) TeamNames(context.Context, []string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
+// service is the application service over the fixture's repository for a caller in these Teams.
+func (f *fixture) service(teams ...string) *application.Service {
+	return application.NewService(f.repo, teamsDir{teams: teams}, nil)
+}
+
 type fixture struct {
 	t    *testing.T
 	pool *pgxpool.Pool
@@ -247,7 +269,7 @@ func TestListOrderAndKeysetPagination(t *testing.T) {
 	var got []string
 	cursor := ""
 	for page := 0; page < 1000; page++ {
-		res, err := f.repo.List(ctx, application.ListQuery{Page: application.Page{Limit: 3, Cursor: cursor}})
+		res, err := f.service().List(ctx, everything, application.ListFilter{Page: application.Page{Limit: 3, Cursor: cursor}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -299,9 +321,9 @@ func TestListFilters(t *testing.T) {
 		return application.Change{Next: n, Action: "tasks.task.completed"}, nil
 	})
 
-	ids := func(q application.ListQuery) map[string]bool {
+	ids := func(p application.Principal, q application.ListFilter, teams ...string) map[string]bool {
 		q.Page = application.Page{Limit: 200}
-		res, err := f.repo.List(ctx, q)
+		res, err := f.service(teams...).List(ctx, p, q)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -311,29 +333,32 @@ func TestListFilters(t *testing.T) {
 		}
 		return out
 	}
-	if got := ids(application.ListQuery{Mine: &application.Mine{UserID: user, TeamIDs: []string{team}}}); !got[mine.ID] || !got[viaTeam.ID] || got[overdue.ID] {
-		t.Errorf("mine filter = %v", got)
+	worker := application.Principal{UserID: user, Work: true}
+	if got := ids(worker, application.ListFilter{}, team); !got[mine.ID] || !got[viaTeam.ID] || got[overdue.ID] {
+		t.Errorf("own tasks = %v", got)
 	}
-	if got := ids(application.ListQuery{Mine: &application.Mine{UserID: user}}); !got[mine.ID] || got[viaTeam.ID] {
-		t.Errorf("mine without teams = %v", got)
+	if got := ids(worker, application.ListFilter{}); !got[mine.ID] || got[viaTeam.ID] {
+		t.Errorf("own tasks without teams = %v", got)
 	}
-	if got := ids(application.ListQuery{Overdue: true}); !got[overdue.ID] || got[done.ID] || got[mine.ID] {
+	if got := ids(everything, application.ListFilter{Overdue: true}); !got[overdue.ID] || got[done.ID] || got[mine.ID] {
 		t.Errorf("overdue filter must exclude finished and undated tasks: %v", got)
 	}
-	if got := ids(application.ListQuery{Statuses: []string{"completed"}, TitlePrefix: "ZZ-"}); !got[done.ID] || got[overdue.ID] {
+	if got := ids(everything, application.ListFilter{Statuses: []string{"completed"}, TitlePrefix: "ZZ-"}); !got[done.ID] || got[overdue.ID] {
 		t.Errorf("status+prefix filter = %v", got)
 	}
-	if got := ids(application.ListQuery{TitlePrefix: "zz-%"}); len(got) != 0 {
+	if got := ids(everything, application.ListFilter{TitlePrefix: "zz-%"}); len(got) != 0 {
 		t.Errorf("LIKE metacharacters must be literal: %v", got)
 	}
-	if got := ids(application.ListQuery{AssignedUserID: user}); !got[mine.ID] || got[viaTeam.ID] {
+	if got := ids(everything, application.ListFilter{AssignedUserID: user}); !got[mine.ID] || got[viaTeam.ID] {
 		t.Errorf("assigned user filter = %v", got)
 	}
-	if got := ids(application.ListQuery{AssignedUserID: "garbage"}); len(got) != 0 {
+	if got := ids(everything, application.ListFilter{AssignedUserID: "garbage"}); len(got) != 0 {
 		t.Errorf("malformed id filter = %v", got)
 	}
-	if _, err := f.repo.List(ctx, application.ListQuery{Page: application.Page{Cursor: "%%%"}}); !errors.Is(err, application.ErrInvalidCursor) {
-		t.Errorf("invalid cursor: %v", err)
+	for _, cursor := range []string{"%%%", "e30"} {
+		if _, err := f.service().List(ctx, everything, application.ListFilter{Page: application.Page{Cursor: cursor}}); !errors.Is(err, application.ErrInvalidCursor) {
+			t.Errorf("invalid cursor %q: %v", cursor, err)
+		}
 	}
 }
 

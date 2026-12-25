@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
@@ -87,12 +89,8 @@ func (s *Service) WithQueryEngine(e *query.Engine) *Service {
 // otherwise the tasks assigned to the caller or one of the caller's Teams. scope names the variant for cursors.
 func (a access) visibility(mine bool) (query.Fragment, string) {
 	if mine || !(a.p.ViewAll || a.p.Manage) {
-		m := a.mine()
-		own := query.Fragment{SQL: "t.assigned_user_id = ?::uuid OR t.assigned_team_id = ANY(?::text[]::uuid[])", Args: []any{m.UserID, m.TeamIDs}}
-		// Assigned tasks are seen only with tasks.work (as canSee decides); without it the own predicate matches nothing.
-		if !a.p.Work {
-			own = query.Fragment{SQL: "FALSE"}
-		}
+		// Assigned tasks are seen only with tasks.work (as canSee decides).
+		own := a.own(a.p.Work)
 		if !mine && a.scoped() {
 			// Location-scoped tasks.view and tasks.manage: the tasks at the caller's Locations as well (ADR-0040).
 			if !a.p.Work {
@@ -103,6 +101,67 @@ func (a access) visibility(mine bool) (query.Fragment, string) {
 		return own, "mine"
 	}
 	return query.Fragment{}, "all"
+}
+
+// own matches the tasks assigned to the caller or one of the caller's Teams; nothing unless allowed.
+func (a access) own(allowed bool) query.Fragment {
+	if !allowed {
+		return query.Fragment{SQL: "FALSE"}
+	}
+	m := a.mine()
+	return query.Fragment{SQL: "t.assigned_user_id = ?::uuid OR t.assigned_team_id = ANY(?::text[]::uuid[])", Args: []any{m.UserID, m.TeamIDs}}
+}
+
+// listKeys is the shared task order: due date (none last), priority (urgent first), id. The expressions are those
+// of the index tasks_list_order_idx; ListCursor carries their values.
+var listKeys = []query.Key{
+	{Expr: "coalesce(t.due_at, 'infinity'::timestamptz)", Cast: "timestamptz"},
+	{Expr: "(CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END)", Cast: "integer"},
+	{Expr: "t.id", Cast: "uuid"},
+}
+
+// list runs a plain list (List, MyWork) through the query engine: the conditions, the caller's visibility, the
+// shared task order and its cursor. The plain lists have no rate limit.
+func (s *Service) list(ctx context.Context, a access, conditions []query.Node, vis query.Fragment, scope string, page Page) (Result[TaskView], error) {
+	page = page.Normalize()
+	keyset := &query.Keyset{Keys: listKeys, Limit: page.Limit}
+	if page.Cursor != "" {
+		c, err := decodeCursor(page.Cursor)
+		if err != nil {
+			return Result[TaskView]{}, err
+		}
+		keyset.After = []string{c.Due, strconv.Itoa(c.Rank), c.ID}
+	}
+	found, err := s.run(ctx, a, query.Request{Filter: query.And(nil, conditions...)}, vis, scope, query.Options{Keyset: keyset, RateLimited: true})
+	if err != nil {
+		return Result[TaskView]{}, err
+	}
+	res := Result[TaskView]{Items: found.Items}
+	if found.NextCursor != "" {
+		res.NextCursor = EncodeCursor(res.Items[len(res.Items)-1].Task)
+	}
+	return res, nil
+}
+
+// run prepares and executes a task query and adds the names to its rows.
+func (s *Service) run(ctx context.Context, a access, req query.Request, vis query.Fragment, scope string, opts query.Options) (query.Page[TaskView], error) {
+	qs, ok := s.store.(QueryStore)
+	if !ok {
+		return query.Page[TaskView]{}, errNoQueryStore
+	}
+	plan, err := s.engine.Prepare(taskCatalog, a.subject(), req, scope, opts)
+	if err != nil {
+		return query.Page[TaskView]{}, err
+	}
+	page, err := qs.QueryTasks(ctx, plan, vis)
+	if err != nil {
+		return query.Page[TaskView]{}, fmt.Errorf("query tasks: %w", err)
+	}
+	views, err := s.view(ctx, page.Items)
+	if err != nil {
+		return query.Page[TaskView]{}, err
+	}
+	return query.Page[TaskView]{Items: views, NextCursor: page.NextCursor, Count: page.Count, CountCapped: page.CountCapped, Warnings: page.Warnings}, nil
 }
 
 func (a access) subject() query.Subject {
@@ -123,12 +182,13 @@ func (s *Service) QueryFields(ctx context.Context, p Principal) (query.Info, err
 	return taskCatalog.Describe(a.subject()), nil
 }
 
-// CompatNodes maps the pre-engine list parameters (everything but Mine, which
+// CompatNodes maps the plain list parameters (everything but Mine, which
 // restricts visibility) onto Filter conditions.
 func (s *Service) CompatNodes(f ListFilter) []query.Node {
 	var out []query.Node
 	if len(f.Statuses) > 0 {
-		out = append(out, query.Cond("status", query.OpIn, f.Statuses))
+		// A repeated parameter may name a status any number of times; a condition takes each once.
+		out = append(out, query.Cond("status", query.OpIn, slices.Compact(slices.Sorted(slices.Values(f.Statuses)))))
 	}
 	if f.Priority != "" {
 		out = append(out, query.Cond("priority", query.OpEquals, f.Priority))
@@ -161,23 +221,7 @@ func (s *Service) Query(ctx context.Context, p Principal, req query.Request, min
 	if err != nil {
 		return query.Page[TaskView]{}, err
 	}
-	qs, ok := s.store.(QueryStore)
-	if !ok {
-		return query.Page[TaskView]{}, errNoQueryStore
-	}
 	vis, scope := a.visibility(mine)
 	req.Filter = query.And(req.Filter, compat...)
-	plan, err := s.engine.Prepare(taskCatalog, a.subject(), req, scope, query.Options{})
-	if err != nil {
-		return query.Page[TaskView]{}, err
-	}
-	page, err := qs.QueryTasks(ctx, plan, vis)
-	if err != nil {
-		return query.Page[TaskView]{}, fmt.Errorf("query tasks: %w", err)
-	}
-	views, err := s.view(ctx, page.Items)
-	if err != nil {
-		return query.Page[TaskView]{}, err
-	}
-	return query.Page[TaskView]{Items: views, NextCursor: page.NextCursor, Count: page.Count, CountCapped: page.CountCapped, Warnings: page.Warnings}, nil
+	return s.run(ctx, a, req, vis, scope, query.Options{})
 }

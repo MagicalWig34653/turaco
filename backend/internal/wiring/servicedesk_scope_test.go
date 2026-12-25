@@ -136,7 +136,7 @@ func (s *ticketsSubject) Move(t *testing.T, p authorization.Principal, id, locat
 }
 
 // The Service Desk's adversarial Location scope run (ADR-0040, slice L-D): the ticket query, its capped count, the
-// legacy list, detail, mutation and Location change apply the caller's scope on the ticket's affected Location.
+// plain list, detail, mutation and Location change apply the caller's scope on the ticket's affected Location.
 func TestServiceDeskLocationScope(t *testing.T) {
 	pool := dbtest.Pool(t)
 	ctx := context.Background()
@@ -150,14 +150,14 @@ func TestServiceDeskLocationScope(t *testing.T) {
 	scopetest.Run(t, scopetest.Config{
 		View: "tickets.view", Manage: "tickets.manage",
 		Surfaces: []scopetest.Surface{{
-			Name: "legacy ticket list",
+			Name: "plain ticket list",
 			Visible: func(t *testing.T, p authorization.Principal) []string {
 				res, err := s.svc.List(ctx, ticketPrincipal(p), true, servicedeskapp.Filter{Page: servicedeskapp.Page{Limit: 200}})
 				if errors.Is(err, servicedeskapp.ErrForbidden) {
 					return nil
 				}
 				if err != nil {
-					t.Fatalf("legacy list: %v", err)
+					t.Fatalf("plain list: %v", err)
 				}
 				var ids []string
 				for _, tk := range res.Items {

@@ -297,8 +297,8 @@ func (f ListFilter) validate() error {
 	return nil
 }
 
-// List returns tasks in the shared order. Callers that only hold tasks.work
-// see only tasks assigned to them or their Teams.
+// List returns tasks in the shared order with the plain list parameters; it is the query engine with the
+// parameters as filter conditions. Callers that only hold tasks.work see only tasks assigned to them or their Teams.
 func (s *Service) List(ctx context.Context, p Principal, f ListFilter) (Result[TaskView], error) {
 	if err := f.validate(); err != nil {
 		return Result[TaskView]{}, err
@@ -307,22 +307,16 @@ func (s *Service) List(ctx context.Context, p Principal, f ListFilter) (Result[T
 	if err != nil {
 		return Result[TaskView]{}, err
 	}
-	q := ListQuery{
-		Statuses: f.Statuses, Priority: f.Priority, AssignedUserID: f.AssignedUserID,
-		AssignedTeamID: f.AssignedTeamID, Overdue: f.Overdue, TitlePrefix: f.TitlePrefix, Page: f.Page.Normalize(),
+	nothing := !p.Work && !p.ViewAll && !p.Manage && !a.scoped()
+	// An id that is none matches nothing.
+	for _, id := range []string{f.AssignedUserID, f.AssignedTeamID} {
+		nothing = nothing || (id != "" && !uuidPattern.MatchString(id))
 	}
-	if f.Mine || !(p.ViewAll || p.Manage) {
-		if !p.Work && !p.ViewAll && !p.Manage && !a.scoped() {
-			return Result[TaskView]{Items: []TaskView{}}, nil
-		}
-		m := a.mine()
-		m.NoOwn = !p.Work // assigned tasks are seen only with tasks.work
-		if !f.Mine {
-			m.LocationIDs = a.scopedLocations()
-		}
-		q.Mine = &m
+	if nothing {
+		return Result[TaskView]{Items: []TaskView{}}, nil
 	}
-	return s.list(ctx, q)
+	vis, scope := a.visibility(f.Mine)
+	return s.list(ctx, a, s.CompatNodes(f), vis, scope, f.Page)
 }
 
 // MyWork returns the caller's unfinished tasks (assigned to the caller or one
@@ -332,11 +326,9 @@ func (s *Service) MyWork(ctx context.Context, p Principal, page Page) (Result[Ta
 	if err != nil {
 		return Result[TaskView]{}, err
 	}
-	m := a.mine()
-	m.NoOwn = !(p.Work || p.ViewAll || p.Manage) // a Location-scoped holding alone does not reveal assigned tasks
-	return s.list(ctx, ListQuery{
-		Statuses: []string{StatusOpen, StatusInProgress, StatusBlocked}, Mine: &m, Page: page.Normalize(),
-	})
+	unfinished := []query.Node{query.Cond("status", query.OpIn, []string{StatusOpen, StatusInProgress, StatusBlocked})}
+	// A Location-scoped holding alone does not reveal assigned tasks.
+	return s.list(ctx, a, unfinished, a.own(p.Work || p.ViewAll || p.Manage), "mine", page)
 }
 
 // CountStore is the optional persistence port that counts the Tasks of a "mine" restriction.
@@ -366,16 +358,4 @@ func (a access) mine() Mine {
 	}
 	sort.Strings(m.TeamIDs)
 	return m
-}
-
-func (s *Service) list(ctx context.Context, q ListQuery) (Result[TaskView], error) {
-	res, err := s.store.List(ctx, q)
-	if err != nil {
-		return Result[TaskView]{}, err
-	}
-	views, err := s.view(ctx, res.Items)
-	if err != nil {
-		return Result[TaskView]{}, err
-	}
-	return Result[TaskView]{Items: views, NextCursor: res.NextCursor}, nil
 }

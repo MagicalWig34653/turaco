@@ -3,12 +3,8 @@ package repository
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -360,15 +356,6 @@ func publish(ctx context.Context, tx pgx.Tx, c application.Caller, e application
 
 // ---- listing ----
 
-// Tasks are ordered by due date (none last), then priority (urgent first),
-// then id. The cursor carries the sort key of the last returned task.
-const (
-	dueKey  = `coalesce(due_at, 'infinity'::timestamptz)`
-	rankKey = `(CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END)`
-)
-
-type cursor = application.ListCursor
-
 var _ application.CountStore = (*Repository)(nil)
 
 // CountMine implements application.CountStore.
@@ -388,120 +375,6 @@ func (r *Repository) CountMine(ctx context.Context, statuses []string, m applica
 		return 0, fmt.Errorf("count tasks: %w", err)
 	}
 	return n, nil
-}
-
-func encodeCursor(t application.Task) string { return application.EncodeCursor(t) }
-
-func decodeCursor(s string) (cursor, error) {
-	raw, err := base64.RawURLEncoding.DecodeString(s)
-	if err != nil {
-		return cursor{}, application.ErrInvalidCursor
-	}
-	var c cursor
-	dec := json.NewDecoder(strings.NewReader(string(raw)))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&c); err != nil || c.Rank < 0 || c.Rank > 3 || !validUUID(c.ID) {
-		return cursor{}, application.ErrInvalidCursor
-	}
-	if c.Due != "infinity" {
-		if _, err := time.Parse(time.RFC3339Nano, c.Due); err != nil {
-			return cursor{}, application.ErrInvalidCursor
-		}
-	}
-	return c, nil
-}
-
-func prefixPattern(q string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
-}
-
-func (r *Repository) List(ctx context.Context, q application.ListQuery) (application.Result[application.Task], error) {
-	page := q.Page.Normalize()
-	var (
-		conds []string
-		args  []any
-	)
-	add := func(cond string, arg any) {
-		args = append(args, arg)
-		conds = append(conds, strings.ReplaceAll(cond, "?", fmt.Sprintf("$%d", len(args))))
-	}
-	if len(q.Statuses) > 0 {
-		add(`status = ANY(?::text[])`, q.Statuses)
-	}
-	if q.Priority != "" {
-		add(`priority = ?`, q.Priority)
-	}
-	if q.AssignedUserID != "" {
-		if !validUUID(q.AssignedUserID) {
-			return application.Result[application.Task]{Items: []application.Task{}}, nil
-		}
-		add(`assigned_user_id = ?::uuid`, q.AssignedUserID)
-	}
-	if q.AssignedTeamID != "" {
-		if !validUUID(q.AssignedTeamID) {
-			return application.Result[application.Task]{Items: []application.Task{}}, nil
-		}
-		add(`assigned_team_id = ?::uuid`, q.AssignedTeamID)
-	}
-	if q.Overdue {
-		conds = append(conds, `due_at < now() AND status NOT IN ('completed', 'cancelled')`)
-	}
-	if q.TitlePrefix != "" {
-		add(`lower(title) LIKE lower(?) || '%'`, prefixPattern(q.TitlePrefix))
-	}
-	if q.Mine != nil {
-		var parts []string
-		if !q.Mine.NoOwn {
-			args = append(args, q.Mine.UserID, q.Mine.TeamIDs)
-			parts = append(parts, fmt.Sprintf(`assigned_user_id = $%d::uuid OR assigned_team_id = ANY($%d::text[]::uuid[])`, len(args)-1, len(args)))
-		}
-		if len(q.Mine.LocationIDs) > 0 {
-			// Location-scoped tasks.view or tasks.manage also covers the tasks at the caller's Locations.
-			args = append(args, q.Mine.LocationIDs)
-			parts = append(parts, fmt.Sprintf(`location_id = ANY($%d::text[]::uuid[])`, len(args)))
-		}
-		if len(parts) == 0 {
-			parts = append(parts, "FALSE")
-		}
-		conds = append(conds, "("+strings.Join(parts, " OR ")+")")
-	}
-	if page.Cursor != "" {
-		c, err := decodeCursor(page.Cursor)
-		if err != nil {
-			return application.Result[application.Task]{}, err
-		}
-		args = append(args, c.Due, c.Rank, c.ID)
-		n := len(args)
-		conds = append(conds, fmt.Sprintf(`(%s, %s, id) > ($%d::timestamptz, $%d::int, $%d::uuid)`, dueKey, rankKey, n-2, n-1, n))
-	}
-	where := ""
-	if len(conds) > 0 {
-		where = " WHERE " + strings.Join(conds, " AND ")
-	}
-	args = append(args, page.Limit+1)
-	rows, err := r.pool.Query(ctx, `SELECT `+columns+` FROM platform.tasks`+where+
-		fmt.Sprintf(` ORDER BY %s, %s, id LIMIT $%d`, dueKey, rankKey, len(args)), args...)
-	if err != nil {
-		return application.Result[application.Task]{}, fmt.Errorf("list tasks: %w", err)
-	}
-	defer rows.Close()
-	items := make([]application.Task, 0, page.Limit+1)
-	for rows.Next() {
-		t, err := scan(rows)
-		if err != nil {
-			return application.Result[application.Task]{}, fmt.Errorf("list tasks: scan: %w", err)
-		}
-		items = append(items, t)
-	}
-	if err := rows.Err(); err != nil {
-		return application.Result[application.Task]{}, fmt.Errorf("list tasks: %w", err)
-	}
-	res := application.Result[application.Task]{Items: items}
-	if len(items) > page.Limit {
-		res.Items = items[:page.Limit]
-		res.NextCursor = encodeCursor(res.Items[page.Limit-1])
-	}
-	return res, nil
 }
 
 func validUUID(s string) bool {

@@ -182,7 +182,7 @@ func (s *Service) QueryFields(ctx context.Context, p Principal) (query.Info, err
 	return ticketCatalog.Describe(a.subject(p, sla)), nil
 }
 
-// CompatNodes maps the pre-engine list parameters onto Filter conditions, so
+// CompatNodes maps the plain list parameters onto Filter conditions, so
 // they combine with filter/sort/search. Routing filters are ignored for
 // employees exactly as the plain list does. queueId and assigneeId keep their
 // meaning: the routing Team and the assignee.
@@ -191,6 +191,10 @@ func (s *Service) CompatNodes(ctx context.Context, p Principal, f Filter) ([]que
 	if err != nil {
 		return nil, err
 	}
+	return compatNodes(a, f), nil
+}
+
+func compatNodes(a access, f Filter) []query.Node {
 	var out []query.Node
 	if f.Status != "" {
 		out = append(out, query.Cond("status", query.OpEquals, f.Status))
@@ -206,7 +210,7 @@ func (s *Service) CompatNodes(ctx context.Context, p Principal, f Filter) ([]que
 	if f.OpenOnly {
 		out = append(out, query.Cond("status", query.OpIn, []string{StatusNew, StatusOpen, StatusInProgress, StatusWaiting}))
 	}
-	return out, nil
+	return out
 }
 
 // QueryScope selects which Tickets a query may cover.
@@ -238,6 +242,11 @@ var routingFields = []string{"queue", "routing_team", "assignee", "sla_response_
 // routing of a Ticket in a Queue the caller does not know. inQueue narrows further to one Queue the caller views;
 // a Queue they do not view yields an empty page, the same as an empty Queue.
 func (s *Service) QueryScoped(ctx context.Context, p Principal, req query.Request, scope QueryScope, compat []query.Node, inQueue string) (query.Page[Ticket], error) {
+	return s.queryScoped(ctx, p, req, scope, compat, inQueue, nil)
+}
+
+// queryScoped is QueryScoped; a keyset selects the order and cursor of the plain list (see List).
+func (s *Service) queryScoped(ctx context.Context, p Principal, req query.Request, scope QueryScope, compat []query.Node, inQueue string, keyset *query.Keyset) (query.Page[Ticket], error) {
 	if p.UserID == "" {
 		return query.Page[Ticket]{}, ErrForbidden
 	}
@@ -277,7 +286,8 @@ func (s *Service) QueryScoped(ctx context.Context, p Principal, req query.Reques
 		name += ":" + strings.ToLower(inQueue)
 	}
 	req.Filter = query.And(req.Filter, compat...)
-	opts := query.Options{}
+	// The plain list has no rate limit; only requests with engine parameters take a token.
+	opts := query.Options{Keyset: keyset, RateLimited: keyset != nil}
 	if !a.anyViewT() {
 		// A pure requester reads only their own Tickets. The stored number of a Ticket in a Queue they may not know
 		// must neither match their search text nor narrow it away (the Ticket is theirs and listed under an older
