@@ -36,14 +36,19 @@ async function signIn(page: Page) {
 test('a half-written report survives a look at a suggested article', async ({ page }) => {
   await mockApi(page, { modules: ['knowledge'] });
   await page.route(
-    (url) => url.pathname === '/api/v1/knowledge/articles',
+    (url) => url.pathname.startsWith('/api/v1/knowledge-articles'),
     (route) =>
-      route.fulfill({ json: { items: [{ id: ARTICLE_ID, title: 'Reconnect the printer' }] } }),
+      new URL(route.request().url()).pathname === '/api/v1/knowledge-articles'
+        ? route.fulfill({ json: { items: [{ id: ARTICLE_ID, title: 'Reconnect the printer' }] } })
+        : route.fulfill({
+            status: 404,
+            json: { error: { code: 'platform.not_found', message: 'not found' } },
+          }),
   );
   await signIn(page);
   await page.goto('/support/new');
-  const title = page.getByRole('textbox', { name: /^Short title/ });
-  const description = page.getByRole('textbox', { name: /^What happened/ });
+  const title = page.getByRole('textbox', { name: 'What is the problem?' });
+  const description = page.getByRole('textbox', { name: 'Details' });
   await title.fill('Printer is offline');
   await description.fill('It stopped this morning.');
 
@@ -92,11 +97,11 @@ test('a waiting note that cannot be saved stays in the dialog and can be saved a
   );
   await signIn(page);
   await page.goto(`/support/${TICKET_ID}`);
-  await page.getByRole('button', { name: 'Wait', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Wait for response' }).first().click();
   const dialog = page.getByRole('dialog');
   const note = dialog.getByRole('textbox', { name: /^Note/ });
   await note.fill('The part arrives on Friday.');
-  await dialog.getByRole('button', { name: 'Wait', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Wait for response' }).click();
 
   await expect(dialog.getByRole('alert')).toContainText(
     'The status was changed, but the note was not saved.',
