@@ -1440,8 +1440,9 @@ func (s *Service) FindByReference(ctx context.Context, p Principal, reference st
 	return RefMatch{TicketID: t.ID, Reference: t.Reference, Alias: alias}, nil
 }
 
-// List returns tickets: scope "mine" (reported or affected) for everyone, "all" for callers who view Tickets
-// beyond their own (tickets.view, tickets.manage or a view grant: then their own and those of the Queues they view).
+// List returns tickets, newest first, with the plain list parameters: scope "mine" (reported or affected) for
+// everyone, "all" for callers who view Tickets beyond their own (see QueryScoped). It is the query engine with the
+// parameters as filter conditions; the cursor is the id of the last Ticket.
 func (s *Service) List(ctx context.Context, p Principal, all bool, f Filter) (Result, error) {
 	if p.UserID == "" {
 		return Result{}, ErrForbidden
@@ -1453,33 +1454,39 @@ func (s *Service) List(ctx context.Context, p Principal, all bool, f Filter) (Re
 	if err != nil {
 		return Result{}, err
 	}
+	scope := ScopeMine
 	if all {
 		if !a.anyViewT() {
 			return Result{}, ErrForbidden
 		}
+		scope = ScopeAll
 	}
-	f.UserID, f.QueueIDs, f.LocationIDs = "", nil, nil
-	switch {
-	case all && a.global():
-	case all:
-		f.UserID, f.QueueIDs, f.LocationIDs = p.UserID, a.viewIDs(), a.scopedLocations()
-	default:
-		f.UserID = p.UserID
+	// An id that is none matches nothing. Employees' routing parameters are ignored, so they are not looked at.
+	if a.anyViewT() {
+		for _, id := range []string{f.AssigneeID, f.QueueID} {
+			if id != "" && !uuidPattern.MatchString(id) {
+				return Result{Items: []Ticket{}}, nil
+			}
+		}
 	}
-	if !a.anyViewT() {
-		// Routing is not visible to employees, so it cannot be probed through filters either.
-		f.QueueID, f.AssigneeID = "", ""
-	} else if !a.global() && (f.QueueID != "" || f.AssigneeID != "") {
-		// Routing is only visible for the Tickets of Queues the caller views (and of the Locations they view).
-		f.Narrow, f.NarrowQueueIDs, f.NarrowLocationIDs = true, a.viewIDs(), a.scopedLocations()
+	page := f.Page.Normalize()
+	keyset := &query.Keyset{Keys: []query.Key{{Expr: "t.id", Cast: "uuid", Desc: true}}, Limit: page.Limit}
+	if page.Cursor != "" {
+		if !uuidPattern.MatchString(page.Cursor) {
+			return Result{}, ErrInvalidCursor
+		}
+		keyset.After = []string{page.Cursor}
 	}
-	f.Page = f.Page.Normalize()
-	res, err := s.store.List(ctx, f)
+	found, err := s.queryScoped(ctx, p, query.Request{}, scope, compatNodes(a, f), "", keyset)
 	if err != nil {
 		return Result{}, err
 	}
-	if err := s.shape(ctx, a, ptrs(res.Items)...); err != nil {
-		return Result{}, err
+	res := Result{Items: found.Items}
+	for i := range res.Items {
+		res.Items[i].SLA = nil // the plain list has no SLA summary
+	}
+	if found.NextCursor != "" {
+		res.NextCursor = res.Items[len(res.Items)-1].ID
 	}
 	return res, nil
 }

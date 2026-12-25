@@ -86,7 +86,7 @@ func TestLocationScopedTicketWork(t *testing.T) {
 		}
 		for _, item := range page.Items {
 			if item.ID == tk.ID {
-				t.Errorf("legacy list shows an out-of-scope ticket to %s", p.UserID)
+				t.Errorf("plain list shows an out-of-scope ticket to %s", p.UserID)
 			}
 		}
 	}

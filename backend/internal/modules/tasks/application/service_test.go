@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"errors"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -57,29 +56,6 @@ func (m *memStore) Change(_ context.Context, _ Caller, taskID string, decide fun
 	m.tasks[taskID] = ch.Next
 	m.changes = append(m.changes, ch)
 	return ch.Next, nil
-}
-
-func (m *memStore) List(_ context.Context, q ListQuery) (Result[Task], error) {
-	var out []Task
-	for _, t := range m.tasks {
-		if q.Mine != nil {
-			mine := t.AssignedUserID != nil && *t.AssignedUserID == q.Mine.UserID
-			for _, team := range q.Mine.TeamIDs {
-				if t.AssignedTeamID != nil && *t.AssignedTeamID == team {
-					mine = true
-				}
-			}
-			if !mine {
-				continue
-			}
-		}
-		if len(q.Statuses) > 0 && !contains(q.Statuses, t.Status) {
-			continue
-		}
-		out = append(out, t)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return Result[Task]{Items: out}, nil
 }
 
 func id(n int) string {
@@ -468,62 +444,16 @@ func TestVisibilityAndAuthority(t *testing.T) {
 	}
 }
 
-func TestListScopesByPermission(t *testing.T) {
+// What each role sees in the lists is checked against the database (wiring.TestPlainListsStayTheSame).
+func TestListRejectsUnknownFilters(t *testing.T) {
 	s, _ := newSvc()
 	ctx := context.Background()
-	mustCreate(t, s, CreateInput{Title: "own", AssignedUserID: strp(worker)})
-	mustCreate(t, s, CreateInput{Title: "team", AssignedTeamID: strp(teamX)})
-	mustCreate(t, s, CreateInput{Title: "foreign", AssignedUserID: strp(other)})
-	mustCreate(t, s, CreateInput{Title: "unassigned"})
-
-	count := func(p Principal, f ListFilter) int {
-		res, err := s.List(ctx, p, f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return len(res.Items)
-	}
-	if n := count(pWorker, ListFilter{}); n != 2 {
-		t.Errorf("worker list = %d, want 2 (own and via team)", n)
-	}
-	if n := count(pViewer, ListFilter{}); n != 4 {
-		t.Errorf("viewer list = %d, want 4", n)
-	}
-	if n := count(pManager, ListFilter{}); n != 4 {
-		t.Errorf("manager list = %d, want 4", n)
-	}
-	// A broad filter must not widen a worker's scope.
-	if n := count(pWorker, ListFilter{AssignedUserID: other}); n != 2 {
-		// the store fake ignores field filters; the restriction to "mine" must still hold
-		t.Errorf("worker with foreign filter = %d, want at most own tasks", n)
-	}
-	if res, _ := s.MyWork(ctx, pWorker, Page{}); len(res.Items) != 2 {
-		t.Errorf("my work = %d, want 2", len(res.Items))
-	}
-	mine := Principal{UserID: manager, Manage: true}
-	if res, _ := s.MyWork(ctx, mine, Page{}); len(res.Items) != 0 {
-		t.Errorf("manager my work = %d, want 0 (nothing assigned to the manager)", len(res.Items))
-	}
 	var inv *InvalidInputError
 	if _, err := s.List(ctx, pViewer, ListFilter{Statuses: []string{"done"}}); !errors.As(err, &inv) {
 		t.Errorf("unknown status: %v", err)
 	}
 	if _, err := s.List(ctx, pViewer, ListFilter{Priority: "asap"}); !errors.As(err, &inv) {
 		t.Errorf("unknown priority: %v", err)
-	}
-}
-
-func TestMyWorkExcludesFinishedTasks(t *testing.T) {
-	s, _ := newSvc()
-	ctx := context.Background()
-	a := mustCreate(t, s, CreateInput{Title: "a", AssignedUserID: strp(worker)})
-	b := mustCreate(t, s, CreateInput{Title: "b", AssignedUserID: strp(worker)})
-	if _, err := s.Transition(ctx, callerOf(pWorker), pWorker, a.ID, nil, OpComplete, ""); err != nil {
-		t.Fatal(err)
-	}
-	res, _ := s.MyWork(ctx, pWorker, Page{})
-	if len(res.Items) != 1 || res.Items[0].ID != b.ID {
-		t.Errorf("my work = %+v, want only the unfinished task", res.Items)
 	}
 }
 

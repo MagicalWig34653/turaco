@@ -44,6 +44,27 @@ type Options struct {
 	// where matching a field would reveal what the caller may not know, for example a stored number). An explicit
 	// filter or sort on the field is unaffected.
 	SearchSkip []string
+	// Keyset replaces the catalog sort, the signed cursor and the page size with a module's fixed ones (a plain
+	// list endpoint that keeps its own order and cursor format). The request must then carry no sort, cursor or
+	// limit. The module decodes its cursor into After and encodes the next one from the last item.
+	Keyset *Keyset
+}
+
+// Keyset is a module-defined order with its continuation point.
+type Keyset struct {
+	// Keys are the ORDER BY keys; together they must be unique per row and none may be NULL.
+	Keys []Key
+	// After holds one value per key of the last row already delivered; nil starts at the beginning.
+	After []string
+	// Limit is the page size. It is bounded by the module, not by MaxPageSize.
+	Limit int
+}
+
+// Key is one trusted, module-written ORDER BY key. Cast is the SQL type of its continuation value; Expr is never
+// built from user input and must not contain a question mark.
+type Key struct {
+	Expr, Cast string
+	Desc       bool
 }
 
 // SearchExtra is one extra disjunct of the search.
@@ -190,6 +211,9 @@ func (e *Engine) Prepare(cat *Catalog, subj Subject, req Request, scope string, 
 		}
 		f.Search = req.Search
 	}
+	if opts.Keyset != nil && (len(req.Sort) > 0 || len(f.Sort) > 0 || req.Cursor != "" || req.Limit != 0 || opts.Lead != nil) {
+		return nil, invalid("", "A fixed order cannot be combined with a sort, cursor or limit.")
+	}
 	if len(req.Sort) > 0 {
 		if len(f.Sort) > 0 {
 			return nil, invalid("sort", "The sort was given twice.")
@@ -234,6 +258,25 @@ func (e *Engine) Prepare(cat *Catalog, subj Subject, req Request, scope string, 
 		p.keys = append([]sortKey{{expr: opts.Lead.Expr, cast: "text", nullable: true}}, p.keys...)
 		keys = p.keys
 		p.hash = requestHash(cat.res.Key+"|"+opts.Lead.Expr, scope, subj.UserID, &f, norm)
+	}
+	if ks := opts.Keyset; ks != nil {
+		if ks.Limit <= 0 || len(ks.Keys) == 0 || (ks.After != nil && len(ks.After) != len(ks.Keys)) {
+			return nil, invalid("", "The fixed order is invalid.")
+		}
+		p.limit, p.keys = ks.Limit, nil
+		for _, k := range ks.Keys {
+			if k.Expr == "" || strings.Contains(k.Expr, "?") {
+				return nil, invalid("", "The fixed order is invalid.")
+			}
+			p.keys = append(p.keys, sortKey{expr: k.Expr, cast: k.Cast, desc: k.Desc})
+		}
+		if ks.After != nil {
+			vals := make([]*string, len(ks.After))
+			for i := range ks.After {
+				vals[i] = &ks.After[i]
+			}
+			p.cursorSQL = keysetPredicate(p.keys, vals, func(v any) string { p.cursorArgs = append(p.cursorArgs, v); return "?" })
+		}
 	}
 	if req.Cursor != "" {
 		vals, err := e.codec.decode(req.Cursor, p.hash, keys)

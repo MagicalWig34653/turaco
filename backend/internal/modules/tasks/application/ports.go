@@ -41,31 +41,10 @@ type NewTask struct {
 	LocationID *string
 }
 
-// ListQuery selects tasks in the shared task order: due date (tasks without
-// one last), priority (urgent first), then id. All fields are optional.
-type ListQuery struct {
-	Statuses       []string
-	Priority       string
-	AssignedUserID string
-	AssignedTeamID string
-	// Overdue selects non-terminal tasks whose due date has passed.
-	Overdue bool
-	// TitlePrefix is a case-insensitive literal prefix.
-	TitlePrefix string
-	// Mine restricts the result to tasks assigned to UserID or to one of TeamIDs.
-	Mine *Mine
-	Page Page
-}
-
 // Mine is the "assigned to me or my Teams" restriction.
 type Mine struct {
 	UserID  string
 	TeamIDs []string
-	// LocationIDs, when set, widens the restriction to the tasks at these Locations (Location-scoped tasks.view
-	// and tasks.manage).
-	LocationIDs []string
-	// NoOwn drops the assigned-to-me predicate (the caller lacks tasks.work); only LocationIDs remain.
-	NoOwn bool
 }
 
 // Store is the persistence port of tasks.
@@ -87,7 +66,6 @@ type Store interface {
 	// version+1 and records the audit event and outbox events in the same
 	// transaction. ErrNotFound for an unknown or malformed id.
 	Change(ctx context.Context, c Caller, id string, decide func(current Task) (Change, error)) (Task, error)
-	List(ctx context.Context, q ListQuery) (Result[Task], error)
 }
 
 // Directory answers the Organization questions tasks need (implemented by
