@@ -2304,6 +2304,8 @@ export const en = {
   'tickets.wait.note': 'Note (optional)',
   'tickets.wait.note.hint': 'Saved as a comment right after the ticket is put on hold.',
   'tickets.wait.note.visible': 'Visible to the requester',
+  'tickets.wait.note.failed': 'The status was changed, but the note was not saved.',
+  'tickets.wait.note.save': 'Save note',
   'tickets.assign.toMe': 'Assign to me',
   'tickets.assign.heldByOther':
     'This ticket is currently held by someone else. Assigning it changes who works on it.',

@@ -2379,6 +2379,8 @@ export const de: Record<MessageKey, string> = {
   'tickets.wait.note.hint':
     'Wird direkt nach dem Setzen des Wartestatus als Kommentar gespeichert.',
   'tickets.wait.note.visible': 'Für die meldende Person sichtbar',
+  'tickets.wait.note.failed': 'Der Status wurde geändert, die Notiz aber nicht gespeichert.',
+  'tickets.wait.note.save': 'Notiz speichern',
   'tickets.assign.toMe': 'Mir zuweisen',
   'tickets.assign.heldByOther':
     'Dieses Ticket wird derzeit von einer anderen Person bearbeitet. Die Zuweisung ändert, wer daran arbeitet.',

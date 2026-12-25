@@ -195,10 +195,13 @@ function WaitDialog({
   ticket,
   onClose,
   onDone,
+  onHeld,
 }: {
   ticket: TicketDetail;
   onClose: () => void;
   onDone: () => void;
+  /** The ticket is on hold but the dialog stays open: refresh what is behind it. */
+  onHeld: () => void;
 }) {
   const { t } = useI18n();
   const [reason, setReason] = useState<string>('customer');
@@ -207,29 +210,32 @@ function WaitDialog({
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | undefined>(undefined);
+  const [noteFailed, setNoteFailed] = useState(false);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(undefined);
+    // The note is a second call: once the hold has succeeded, a retry saves the note only.
+    let held = noteFailed;
     try {
-      await ticketsApi.operate(
-        ticket.id,
-        'wait',
-        ticket.version,
-        reason,
-        expected ? new Date(expected).toISOString() : undefined,
-      );
-      // The note is a second call; the hold itself has already succeeded, so a failure must not undo it.
-      if (note.trim()) {
-        try {
-          await ticketsApi.comment(ticket.id, note.trim(), !visible);
-        } catch {
-          /* the hold is recorded; the note can be added from the conversation */
-        }
+      if (!held) {
+        await ticketsApi.operate(
+          ticket.id,
+          'wait',
+          ticket.version,
+          reason,
+          expected ? new Date(expected).toISOString() : undefined,
+        );
+        held = true;
       }
+      if (note.trim()) await ticketsApi.comment(ticket.id, note.trim(), !visible);
       onDone();
     } catch (cause) {
-      setError(asApiError(cause));
+      if (!held) setError(asApiError(cause));
+      else if (!noteFailed) {
+        setNoteFailed(true);
+        onHeld();
+      }
       setBusy(false);
     }
   };
@@ -237,21 +243,30 @@ function WaitDialog({
     <Dialog title={t('tickets.action.wait')} onClose={onClose}>
       <form className="form" onSubmit={(event) => void submit(event)}>
         {error ? <ApiErrorAlert error={error} /> : null}
-        <Select
-          label={t('tickets.field.waitingReason')}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          options={waitingReasons.map((value) => ({ value, label: t(`tickets.waiting.${value}`) }))}
-        />
-        <DateTimeField
-          label={t('tickets.wait.expectedAt')}
-          value={expected}
-          onChange={setExpected}
-          hint={t('tickets.wait.expectedAt.hint')}
-        />
+        {noteFailed ? (
+          <Alert kind="error">{t('tickets.wait.note.failed')}</Alert>
+        ) : (
+          <>
+            <Select
+              label={t('tickets.field.waitingReason')}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              options={waitingReasons.map((value) => ({
+                value,
+                label: t(`tickets.waiting.${value}`),
+              }))}
+            />
+            <DateTimeField
+              label={t('tickets.wait.expectedAt')}
+              value={expected}
+              onChange={setExpected}
+              hint={t('tickets.wait.expectedAt.hint')}
+            />
+          </>
+        )}
         <TextArea
           label={t('tickets.wait.note')}
-          hint={t('tickets.wait.note.hint')}
+          {...(noteFailed ? {} : { hint: t('tickets.wait.note.hint') })}
           value={note}
           rows={3}
           maxLength={5000}
@@ -265,9 +280,9 @@ function WaitDialog({
           />
         ) : null}
         <div className="dialog-actions">
-          <Button onClick={onClose}>{t('action.cancel')}</Button>
-          <Button type="submit" variant="primary" busy={busy}>
-            {t('tickets.action.wait')}
+          <Button onClick={onClose}>{t(noteFailed ? 'action.close' : 'action.cancel')}</Button>
+          <Button type="submit" variant="primary" busy={busy} disabled={noteFailed && !note.trim()}>
+            {t(noteFailed ? 'tickets.wait.note.save' : 'tickets.action.wait')}
           </Button>
         </div>
       </form>
@@ -413,13 +428,16 @@ function TicketWorkspace({ id }: { id: string }) {
   const name = (key: string | null) =>
     key ? (ticket.names[key] ?? t('ticketWorkspace.unknownPerson')) : t('tickets.fact.unassigned');
   const assigneeText = handledByTeam ? t('tickets.fact.handledByTeam') : name(ticket.assigneeId);
-  const done = () => {
-    setDialog(null);
+  const refresh = () => {
     setActionError(undefined);
     loaded.reload();
     history.reload();
     setTaskRefresh((n) => n + 1);
     securityTasks.reload();
+  };
+  const done = () => {
+    setDialog(null);
+    refresh();
   };
   const queueName = ticketQueueName(ticket);
   const aliases = aliasList(ticket);
@@ -1324,7 +1342,12 @@ function TicketWorkspace({ id }: { id: string }) {
         <DuplicateDialog ticket={ticket} onClose={() => setDialog(null)} onDone={done} />
       ) : null}
       {dialog?.kind === 'wait' ? (
-        <WaitDialog ticket={ticket} onClose={() => setDialog(null)} onDone={done} />
+        <WaitDialog
+          ticket={ticket}
+          onClose={() => setDialog(null)}
+          onDone={done}
+          onHeld={refresh}
+        />
       ) : null}
       {dialog?.kind === 'text' && dialog.op ? (
         <ReasonDialog
