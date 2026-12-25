@@ -1,5 +1,5 @@
 import { ModuleFeature } from '../../platform/modules/ModulesProvider';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { ApiError } from '../../platform/api/client';
 import { asApiError, useAsync } from '../../platform/api/useAsync';
@@ -97,13 +97,29 @@ export function DeviceChoice({
   );
 }
 
+type ReportDraft = {
+  title: string;
+  description: string;
+  assetId: string;
+  impact: ImpactChoice | '';
+  deviceNote: string;
+  pickedQueue: string;
+  onBehalf: Assignee | null;
+};
+
+// Memory only: the draft survives looking something up inside the app, not a reload, and is never offered
+// to another user of the same tab.
+let kept: { userId: string | undefined; draft: ReportDraft } | undefined;
+
 /** Raising a ticket asks for little: what is wrong, and optionally which of my devices. */
 export function TicketCreateScreen() {
   const { t } = useI18n();
   const { can } = useSession();
   const staff = can('tickets.manage');
-  const [onBehalf, setOnBehalf] = useState<Assignee | null>(null);
   const { session } = useSession();
+  const userId = session?.userId;
+  const [draft] = useState(() => (kept?.userId === userId ? kept?.draft : undefined));
+  const [onBehalf, setOnBehalf] = useState<Assignee | null>(draft?.onBehalf ?? null);
   // Devices of the affected person: the caller's own, or (with asset access) those of the person the
   // ticket is created for. Shared devices belong to that person's primary Location.
   const canListAssets = can('assets.view') || can('assets.manage');
@@ -143,7 +159,7 @@ export function TicketCreateScreen() {
   // offered Queue) decides silently. A failed read falls back to the intake Queue.
   const queues = useAsync(async (signal) => (await ticketQueuesApi.list(true, signal)).items, []);
   const choice = intakeChoice(queues.data);
-  const [pickedQueue, setPickedQueue] = useState('');
+  const [pickedQueue, setPickedQueue] = useState(draft?.pickedQueue ?? '');
   const chosenQueueId =
     choice.mode === 'single'
       ? choice.queue.id
@@ -152,17 +168,24 @@ export function TicketCreateScreen() {
           ? pickedQueue
           : choice.initial.id
         : undefined;
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [assetId, setAssetId] = useState('');
-  const [impact, setImpact] = useState<ImpactChoice | ''>('');
-  const [deviceNote, setDeviceNote] = useState('');
+  const [title, setTitle] = useState(draft?.title ?? '');
+  const [description, setDescription] = useState(draft?.description ?? '');
+  const [assetId, setAssetId] = useState(draft?.assetId ?? '');
+  const [impact, setImpact] = useState<ImpactChoice | ''>(draft?.impact ?? '');
+  const [deviceNote, setDeviceNote] = useState(draft?.deviceNote ?? '');
   const debouncedTitle = useDebouncedValue(title, 400);
   const duplicates = duplicateCandidates(debouncedTitle, mine.data ?? [], assetId || undefined);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const [created, setCreated] = useState<Ticket>();
   const [error, setError] = useState<ApiError | undefined>(undefined);
+  useEffect(() => {
+    if (created) return;
+    kept = {
+      userId,
+      draft: { title, description, assetId, impact, deviceNote, pickedQueue, onBehalf },
+    };
+  });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -179,12 +202,17 @@ export function TicketCreateScreen() {
         ...(onBehalf ? { affectedUserId: onBehalf.id } : {}),
         ...(chosenQueueId ? { queueId: chosenQueueId } : {}),
       };
+      // The sent draft is dropped here, not by the component: the user may have left the form meanwhile.
+      const sent = (ticket: Ticket) => {
+        kept = undefined;
+        setCreated(ticket);
+      };
       try {
-        setCreated(await ticketsApi.create({ ...body, ...impactFields(impact) }));
+        sent(await ticketsApi.create({ ...body, ...impactFields(impact) }));
       } catch (cause) {
         // A server that does not know the impact fields refuses them (400): keep the signal in the text.
         if (impact && asApiError(cause).status === 400) {
-          setCreated(
+          sent(
             await ticketsApi.create({
               ...body,
               description: describeImpactInText(text, t(impactLabelKey[impact])),
