@@ -30,4 +30,16 @@ func TestBearerPathsPassTheDatabaseThrottle(t *testing.T) {
 			t.Errorf("%s: %d %s", path, w.Code, w.Body)
 		}
 	}
+	// Still throttled: the limit is shared by the bearer paths per client address.
+	last := 0
+	for range 120 {
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/oauth/token", nil)
+		r.RemoteAddr = "198.51.100.7:4711"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		last = w.Code
+	}
+	if last != http.StatusTooManyRequests {
+		t.Errorf("after the limit: %d, want 429", last)
+	}
 }
