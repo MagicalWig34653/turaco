@@ -698,6 +698,19 @@ code {
   font-size: 1.6rem;
   margin-bottom: 18px;
 }
+/* Scoped under the card: the shared skeleton styles load later and would otherwise win. */
+.login-card .login-skeleton {
+  padding: 0;
+  background: none;
+}
+.login-card .login-skeleton span:nth-child(odd) {
+  width: 40%;
+}
+.login-card .login-skeleton span:nth-child(even),
+.login-card .login-skeleton span:last-child {
+  width: 100%;
+  height: var(--control-height, 40px);
+}
 .login-switch {
   margin: 14px 0 0;
   text-align: center;
