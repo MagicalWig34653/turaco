@@ -128,6 +128,14 @@ test('shows a placeholder in the shape of the form while loading', async ({ page
   await page.goto('/');
   await expect(page.getByTestId('login-skeleton')).toBeVisible();
   await expect(page.getByRole('status', { name: 'Loading…' })).toBeVisible();
+  // The input and button placeholders are as wide as the form they stand for.
+  const widths = await page
+    .getByTestId('login-skeleton')
+    .evaluate((el) =>
+      [el, el.children[1], el.children[4]].map((e) => e!.getBoundingClientRect().width),
+    );
+  expect(widths[1]).toBe(widths[0]);
+  expect(widths[2]).toBe(widths[0]);
 });
 
 test('an anonymous deep link ends on the sign-in page', async ({ page }) => {

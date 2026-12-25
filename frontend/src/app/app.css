@@ -698,15 +698,16 @@ code {
   font-size: 1.6rem;
   margin-bottom: 18px;
 }
-.login-skeleton {
+/* Scoped under the card: the shared skeleton styles load later and would otherwise win. */
+.login-card .login-skeleton {
   padding: 0;
   background: none;
 }
-.login-skeleton span:nth-child(odd) {
+.login-card .login-skeleton span:nth-child(odd) {
   width: 40%;
 }
-.login-skeleton span:nth-child(even),
-.login-skeleton span:last-child {
+.login-card .login-skeleton span:nth-child(even),
+.login-card .login-skeleton span:last-child {
   width: 100%;
   height: var(--control-height, 40px);
 }
