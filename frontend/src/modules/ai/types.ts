@@ -1,4 +1,9 @@
-export type ResourceRef = { type: 'ticket' | 'device'; id: string };
+export type ResourceRef = {
+  type: 'ticket' | 'device';
+  id: string;
+  /** What people call the record (a Ticket number). Shown in the UI only, never sent. */
+  label?: string;
+};
 export const dataClasses = [
   'public_reference',
   'business_record',

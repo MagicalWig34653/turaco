@@ -53,8 +53,18 @@ export function messageBody(text: string, conversationId?: string, context?: Res
   return {
     text: text.trim(),
     ...(conversationId ? { conversationId } : {}),
-    ...(context ? { context: [context] } : {}),
+    ...(context ? { context: [{ type: context.type, id: context.id }] } : {}),
   };
+}
+/** The label of a record the UI has named before, else its id. */
+export function recordName(
+  ref: { type: string; id: string },
+  ...known: (ResourceRef | undefined)[]
+): string {
+  const match = known.find(
+    (k) => k?.label && k.type === ref.type && k.id.toLowerCase() === ref.id.toLowerCase(),
+  );
+  return match?.label ?? ref.id;
 }
 export function consentBody(conversationId: string, scope: ScopeRequest) {
   if (!['ticket', 'device'].includes(scope.resourceType)) return null;

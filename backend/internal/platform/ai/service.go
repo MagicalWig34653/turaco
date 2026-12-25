@@ -116,6 +116,20 @@ Rules you always follow:
 - Tools that change data only create a proposal. Nothing happens until the user confirms it in Turaco; never claim that a proposed change was made.
 - Answer in the language of the user's message, briefly and factually.`
 
+// systemPromptFor adds the records the UI context names, so that the model can address them with a tool. It grants
+// nothing: the scope and every tool check stay as they are. Types and ids are validated by the caller.
+func systemPromptFor(named []ResourceRef) string {
+	if len(named) == 0 {
+		return systemPrompt
+	}
+	var b strings.Builder
+	b.WriteString(systemPrompt + "\nThe user currently has these records open in Turaco; words like \"this ticket\" refer to them:")
+	for _, r := range named {
+		b.WriteString("\n- " + r.Type + " " + r.ID)
+	}
+	return b.String()
+}
+
 var uuidFindRE = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
 
 // ToolUse is the provenance of one tool call, for the UI ("used" list).
@@ -365,6 +379,7 @@ func (s *Service) Turn(ctx context.Context, c Caller, in TurnInput) (TurnResult,
 		return TurnResult{}, ErrContextTooLarge
 	}
 
+	system := systemPromptFor(named)
 	started := s.now()
 	res := TurnResult{ConversationID: token}
 	newMsgs := []Message{userMsg}
@@ -372,7 +387,7 @@ func (s *Service) Turn(ctx context.Context, c Caller, in TurnInput) (TurnResult,
 	malformed, calls, proposals := 0, 0, 0
 	ctxWithClasses := WithAllowedClasses(ctx, rec.AllowedDataClasses)
 	for iter := 0; iter < maxIter; iter++ {
-		req := ChatRequest{System: systemPrompt, Messages: append(slices.Clone(se.Transcript), newMsgs...), Tools: defs, MaxOutputTokens: st.MaxOutputTokens}
+		req := ChatRequest{System: system, Messages: append(slices.Clone(se.Transcript), newMsgs...), Tools: defs, MaxOutputTokens: st.MaxOutputTokens}
 		// Heartbeat: the lease is renewed before every provider call; losing it ends the turn.
 		if err := s.store.renewTurn(ctx, se.ID, turnToken); err != nil {
 			return TurnResult{}, err

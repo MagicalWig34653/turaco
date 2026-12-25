@@ -16,7 +16,9 @@ closes on Escape and restores focus. Semantic tokens support Turaco, Dark and
 Cyberpunk; there is no new animation, including under reduced motion.
 
 Only a new user message, opaque conversation id and explicitly opened context are
-sent. Opening a ticket/device merely prefills a summary draft. Answers and all
+sent. The server names these records to the model; this grants no further access.
+The panel calls a Ticket by its number (the `label` of the context record, never
+sent); Devices are still shown by id. Opening a ticket/device merely prefills a summary draft. Answers and all
 transcript content remain inert React text: no Markdown parser, links, images or
 HTML interpretation. Tool metadata is displayed separately. Scope requests need
 an explicit per-record Allow; successful consent offers a separate retry action.
