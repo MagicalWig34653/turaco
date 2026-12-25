@@ -13,6 +13,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/authentication"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/database/dbtest"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/httpx"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/setup"
 )
 
@@ -57,15 +58,17 @@ func TestSetupPageCreatesFirstAdministratorWithDatabaseThrottle(t *testing.T) {
 		t.Fatal(err)
 	}
 	throttle := authentication.NewThrottle(pool, authentication.ThrottleConfig{}, nil)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	mux := http.NewServeMux()
-	(&setup.Handler{Store: store, Granter: granter, Limiter: throttle, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}).Register(mux)
+	(&setup.Handler{Store: store, Granter: granter, Limiter: throttle, Logger: logger}).Register(mux)
+	server := httpx.Middleware(logger, mux) // assigns the request id the audit entries need
 	post := func(body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "/api/v1/setup/first-administrator", strings.NewReader(body))
 		r.RemoteAddr = client + ":1234"
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("Origin", "http://"+r.Host)
 		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, r)
+		server.ServeHTTP(w, r)
 		return w
 	}
 
