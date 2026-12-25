@@ -85,7 +85,8 @@ func (h *Handler) firstAdministrator(w http.ResponseWriter, r *http.Request) {
 	// Attempts are counted per client before any check. There is deliberately no installation-wide counter:
 	// with 256-bit tokens it adds no protection and would let anyone lock the operator out.
 	clientIP := authentication.ClientIP(r, h.TrustedProxies)
-	allowed, retry, err := h.Limiter.Reserve(ctx, "setup:"+authentication.ClientKey(clientIP), clientAttemptLimit)
+	// Setup attempts have their own counter inside the "ip:" namespace that platform.auth_throttle accepts.
+	allowed, retry, err := h.Limiter.Reserve(ctx, authentication.ClientKey(clientIP)+"|setup", clientAttemptLimit)
 	if err != nil {
 		h.Logger.Error("setup throttle", "error", err)
 		httpx.WriteError(w, http.StatusInternalServerError, "internal_error", "Internal error.")
