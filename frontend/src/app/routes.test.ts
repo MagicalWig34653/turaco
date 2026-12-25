@@ -588,6 +588,12 @@ describe('remote access', () => {
     expect(ids(['remote_access.admin'], 'endpoints')).toEqual([]);
   });
 
+  // Approvers hold remote_access.admin and the backend lets them read their session.
+  it('lets approvers open a session; the backend decides who may read it', () => {
+    const detail = appRoutes.find((entry) => entry.id === 'remoteAccessSessionDetail');
+    expect(canViewRoute(createCan({ permissions: ['remote_access.admin'] }), detail!)).toBe(true);
+  });
+
   it('matches the session routes', () => {
     expect(matchRoute(appRoutes, '/remote-access/sessions')?.route.id).toBe('remoteAccessSessions');
     expect(matchRoute(appRoutes, '/remote-access/sessions/7')?.route.id).toBe(
