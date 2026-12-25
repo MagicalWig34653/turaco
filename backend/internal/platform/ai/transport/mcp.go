@@ -56,7 +56,9 @@ func ThrottleBearerPaths(l BearerLimiter, proxies []netip.Prefix) func(http.Hand
 				next.ServeHTTP(w, r)
 				return
 			}
-			key := "mcp:" + authentication.ClientKey(authentication.ClientIP(r, proxies))
+			// The suffix keeps this counter apart from the sign-in counter of the same address while the key stays in
+			// the "ip:" namespace that platform.auth_throttle accepts.
+			key := authentication.ClientKey(authentication.ClientIP(r, proxies)) + "|mcp"
 			ok, retry, err := l.Reserve(r.Context(), key, 120)
 			if err != nil {
 				httpx.WriteError(w, http.StatusInternalServerError, "platform.internal_error", "An internal error occurred.")
