@@ -176,7 +176,7 @@ export function ApprovalDetailScreen({ id }: { id: string }) {
         </p>
       ) : null}
       {isLinkedSubjectType(current.subjectType) ? (
-        <SubjectLink type={current.subjectType} id={current.subjectId} version={current.version} />
+        <SubjectLink type={current.subjectType} id={current.subjectId} decided={decided} />
       ) : null}
       {request.error ? <ApiErrorAlert error={request.error} onRetry={request.reload} /> : null}
       {request.data ? <RequestDetail request={request.data} onChanged={request.reload} /> : null}
