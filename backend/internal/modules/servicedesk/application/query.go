@@ -294,7 +294,8 @@ func (s *Service) queryScoped(ctx context.Context, p Principal, req query.Reques
 		// number); an exact number they know is found by FindByReference.
 		opts.SearchSkip = []string{"reference"}
 	}
-	if a.anyViewT() {
+	// The plain list has no search text, and the lookup's answer would switch its rate limit back on.
+	if a.anyViewT() && keyset == nil {
 		opts.SearchExtra, opts.RateLimited, err = s.personSearch(ctx, subj, req)
 		if err != nil {
 			return query.Page[Ticket]{}, err

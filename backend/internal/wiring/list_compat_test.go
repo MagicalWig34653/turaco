@@ -411,6 +411,21 @@ func TestPlainListsStayTheSame(t *testing.T) {
 			}
 		}
 	}
+	// Staff read the plain ticket list through the same path as requesters, so it is not throttled for them either.
+	readers := []listCaller{
+		{"bulk-view", principal(bulk, []string{"tickets.view"}, nil), false},
+		{"bulk-view-at-A", principal(bulk, nil, map[string][]string{"tickets.view": atA}), false},
+		{"bulk-manage", principal(bulk, []string{"tickets.manage"}, nil), false},
+	}
+	for _, c := range readers {
+		for _, path := range []string{"/api/v1/tickets?limit=1", "/api/v1/tickets?scope=all&limit=1"} {
+			for i := range 40 {
+				if p := run.get(c, path); p.status != http.StatusOK {
+					t.Fatalf("%s %s: repeated request %d = %d %s", c.name, path, i+1, p.status, p.Error.Code)
+				}
+			}
+		}
+	}
 
 	got := strings.ReplaceAll(strings.ReplaceAll(run.out.String(), strings.ToLower(pfx), "pfx"), pfx, "PFX")
 	if *updateListGolden {
