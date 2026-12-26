@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"time"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // ListCursor is the keyset position of the shared task order (due date with none last, priority rank, id): the sort
@@ -47,7 +49,7 @@ func decodeCursor(s string) (ListCursor, error) {
 	var c ListCursor
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&c); err != nil || c.Rank < 0 || c.Rank > 3 || !uuidPattern.MatchString(c.ID) {
+	if err := dec.Decode(&c); err != nil || c.Rank < 0 || c.Rank > 3 || !uuidcheck.Valid(c.ID) {
 		return ListCursor{}, ErrInvalidCursor
 	}
 	if c.Due != "infinity" {

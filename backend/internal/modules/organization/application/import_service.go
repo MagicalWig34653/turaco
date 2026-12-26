@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Imports validates and runs CSV imports, bulk operations, directory linking and access extension (F14 section 1.6,
@@ -65,7 +67,7 @@ func (i *Imports) PreviewBulk(ctx context.Context, c Caller, in BulkInput) (Batc
 		return BatchPreview{}, ErrForbidden
 	}
 	for _, id := range []*string{in.DepartmentID, in.LocationID, in.ManagerUserID} {
-		if id != nil && !validUUID(strings.ToLower(*id)) {
+		if id != nil && !uuidcheck.ValidLower(strings.ToLower(*id)) {
 			return BatchPreview{}, invalid("department, location and manager ids must be UUIDs")
 		}
 	}
@@ -122,7 +124,7 @@ func (i *Imports) LinkDirectoryIdentity(ctx context.Context, c Caller, id string
 	if err := requireVersion(version); err != nil {
 		return User{}, err
 	}
-	if !validUUID(strings.ToLower(runID)) || strings.TrimSpace(externalID) == "" || len(externalID) > 512 {
+	if !uuidcheck.ValidLower(strings.ToLower(runID)) || strings.TrimSpace(externalID) == "" || len(externalID) > 512 {
 		return User{}, invalid("runId and externalId are required")
 	}
 	return i.store.LinkDirectoryIdentity(ctx, c, id, version, strings.ToLower(runID), externalID)

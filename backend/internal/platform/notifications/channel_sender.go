@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // ChannelCard is one channel post as the port sees it: generic wording, a reference number and a link. There is no
@@ -97,7 +98,7 @@ func (c *ChannelSender) Handle(ctx context.Context, job jobs.Job) error {
 	var p struct {
 		DeliveryID string `json:"deliveryId"`
 	}
-	if err := json.Unmarshal(job.Payload, &p); err != nil || !validUUID(p.DeliveryID) {
+	if err := json.Unmarshal(job.Payload, &p); err != nil || !uuidcheck.Valid(p.DeliveryID) {
 		return jobs.Permanent(errors.New("channel post job: invalid payload"))
 	}
 	d, err := c.claim(ctx, p.DeliveryID)

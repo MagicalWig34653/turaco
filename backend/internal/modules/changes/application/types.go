@@ -15,6 +15,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/notifications"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
 )
 
@@ -128,9 +129,6 @@ const (
 	SubjectType = "change"
 	// TaskContextType is the Task context type of a Change's execution Tasks.
 	TaskContextType = "change"
-
-	DefaultLimit = 50
-	MaxLimit     = 200
 	// MaxAffected bounds the resources one Change may affect (and the impact walks it starts).
 	MaxAffected = 25
 	// MaxTasks bounds the execution Tasks of one Change.
@@ -311,20 +309,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is keyset pagination over the UUIDv7 primary key.
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page; NextCursor is empty on the last page.
 type Result[T any] struct {

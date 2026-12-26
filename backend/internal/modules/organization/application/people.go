@@ -13,6 +13,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // People administration (F14 slices A-A and A-A2, docs/product/f14-administration-design.md section 1): explicit
@@ -444,7 +445,7 @@ func (p *People) checkExternal(c Caller, in *NewUserInput) error {
 	if !c.ExternalPartiesManage {
 		return ErrExternalNeedsPermission
 	}
-	if in.ExternalPartyID == nil || !validUUID(strings.ToLower(*in.ExternalPartyID)) {
+	if in.ExternalPartyID == nil || !uuidcheck.ValidLower(strings.ToLower(*in.ExternalPartyID)) {
 		return invalid("externalPartyId is required for an external account")
 	}
 	id := strings.ToLower(*in.ExternalPartyID)

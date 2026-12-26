@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 )
 
 // Inventory transaction types (docs/domain/core-data-model.md).
@@ -43,8 +44,6 @@ const (
 var ReservationStatuses = []string{ResActive, ResFulfilled, ResReleased, ResCancelled}
 
 const (
-	DefaultLimit = 50
-	MaxLimit     = 200
 	// MaxQuantity bounds a single movement; balances are 32-bit integers.
 	MaxQuantity = 1_000_000
 	maxName     = 100
@@ -192,20 +191,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is keyset pagination over the UUIDv7 primary key (ascending).
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page of any item type; NextCursor is empty on the last page.
 type Result[T any] struct {

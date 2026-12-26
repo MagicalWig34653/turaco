@@ -10,6 +10,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 const (
@@ -310,7 +311,7 @@ func (s *Service) List(ctx context.Context, p Principal, f ListFilter) (Result[T
 	nothing := !p.Work && !p.ViewAll && !p.Manage && !a.scoped()
 	// An id that is none matches nothing.
 	for _, id := range []string{f.AssignedUserID, f.AssignedTeamID} {
-		nothing = nothing || (id != "" && !uuidPattern.MatchString(id))
+		nothing = nothing || (id != "" && !uuidcheck.Valid(id))
 	}
 	if nothing {
 		return Result[TaskView]{Items: []TaskView{}}, nil

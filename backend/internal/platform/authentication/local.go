@@ -16,6 +16,7 @@ import (
 	"golang.org/x/crypto/argon2"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Local accounts (ADR-0034, F14 slice A-A2): Users outside the directory sign in with a password they set
@@ -230,7 +231,7 @@ func NewLocalCredentials(now func() time.Time) *LocalCredentials {
 // EnsureLocalCredential creates the disabled, password-less credential row of a local account when it does not
 // exist and reports whether the account was activated (a password was set) before.
 func (l *LocalCredentials) EnsureLocalCredential(ctx context.Context, tx pgx.Tx, userID string) (activated bool, err error) {
-	if !uuidPattern.MatchString(userID) {
+	if !uuidcheck.Valid(userID) {
 		return false, errors.New("ensure local credential: user id must be a UUID")
 	}
 	loginName := "l-" + strings.ReplaceAll(strings.ToLower(userID), "-", "")[:24]

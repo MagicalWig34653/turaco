@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var hostLabel = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
@@ -417,7 +419,7 @@ func (s *Service) VMIDsWithHypervisor(ctx context.Context, afterID string, limit
 	if limit <= 0 || limit > MaxLookupIDs {
 		return nil, invalid("limit must be between 1 and %d", MaxLookupIDs)
 	}
-	if afterID != "" && !uuidPattern.MatchString(afterID) {
+	if afterID != "" && !uuidcheck.Valid(afterID) {
 		return nil, invalid("afterId must be a UUID")
 	}
 	return s.store.VMIDsWithHypervisor(ctx, afterID, limit)

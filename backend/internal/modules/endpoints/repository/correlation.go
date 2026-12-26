@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/endpoints/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Failure correlation, follow-up and report reads (F9 G4).
@@ -345,7 +346,7 @@ func (r *Repository) ReportData(ctx context.Context, deploymentID string) (appli
 }
 
 func (r *Repository) ReportTargets(ctx context.Context, deploymentID, after string, limit int) ([]application.ReportRow, error) {
-	if after != "" && !validUUID(after) {
+	if after != "" && !uuidcheck.Valid(after) {
 		return nil, application.ErrInvalidCursor
 	}
 	rows, err := r.pool.Query(ctx, `SELECT t.id::text, rg.position, rg.name, t.device_id::text, dv.name, t.state, t.state_reason,

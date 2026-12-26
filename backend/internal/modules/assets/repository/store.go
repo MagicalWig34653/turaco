@@ -13,6 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/assets/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores assets and their assignments.
@@ -64,7 +66,7 @@ func (r *Repository) InsertTx(ctx context.Context, tx pgx.Tx, n application.NewA
 }
 
 func (r *Repository) LockTx(ctx context.Context, tx pgx.Tx, id string) (application.Asset, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Asset{}, application.ErrNotFound
 	}
 	a, err := scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM assets.assets WHERE id = $1::uuid FOR UPDATE`, id))
@@ -137,7 +139,7 @@ func (r *Repository) CloseAssignmentTx(ctx context.Context, tx pgx.Tx, assetID s
 }
 
 func (r *Repository) Get(ctx context.Context, id string) (application.Asset, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Asset{}, application.ErrNotFound
 	}
 	a, err := scan(r.pool.QueryRow(ctx, `SELECT `+columns+` FROM assets.assets WHERE id = $1::uuid`, id))
@@ -211,24 +213,20 @@ func termCondition(t application.SearchTerm, args *[]any) string {
 	}
 	var parts []string
 	if len([]rune(text)) >= 3 {
-		n := add("%" + likeEscape(text) + "%")
+		n := add("%" + database.EscapeLike(text) + "%")
 		parts = append(parts, fmt.Sprintf(`a.reference ILIKE $%[1]d ESCAPE '\' OR a.asset_tag ILIKE $%[1]d ESCAPE '\' OR a.serial_number ILIKE $%[1]d ESCAPE '\'`, n))
 	} else {
 		n := add(prefixPattern(text))
 		m := add(`(^|[^[:alnum:]])` + regexEscape(text))
 		parts = append(parts, fmt.Sprintf(`lower(a.reference) LIKE $%[1]d OR lower(a.serial_number) LIKE $%[1]d OR lower(a.asset_tag) LIKE $%[1]d OR lower(a.asset_tag) ~ $%[2]d`, n, m))
 	}
-	if ids := validUUIDs(t.ProductIDs); len(ids) > 0 {
+	if ids := uuidcheck.Filter(t.ProductIDs); len(ids) > 0 {
 		parts = append(parts, fmt.Sprintf(`a.product_id = ANY($%d::uuid[])`, add(ids)))
 	}
-	if ids := validUUIDs(t.AssetIDs); len(ids) > 0 {
+	if ids := uuidcheck.Filter(t.AssetIDs); len(ids) > 0 {
 		parts = append(parts, fmt.Sprintf(`a.id = ANY($%d::uuid[])`, add(ids)))
 	}
 	return "(" + strings.Join(parts, " OR ") + ")"
-}
-
-func likeEscape(q string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
 }
 
 func regexEscape(q string) string {
@@ -243,11 +241,11 @@ func regexEscape(q string) string {
 }
 
 func prefixPattern(q string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q) + "%"
+	return database.EscapeLike(q) + "%"
 }
 
 func (r *Repository) ByIDs(ctx context.Context, ids []string) ([]application.Asset, error) {
-	if ids = validUUIDs(ids); len(ids) == 0 {
+	if ids = uuidcheck.Filter(ids); len(ids) == 0 {
 		return nil, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT `+columns+` FROM assets.assets WHERE id = ANY($1::uuid[])`, ids)
@@ -277,7 +275,7 @@ func (r *Repository) List(ctx context.Context, f application.Filter) (applicatio
 	if f.Status != "" {
 		add("a.status = $%d", f.Status)
 	}
-	if validUUID(f.ProductID) {
+	if uuidcheck.Valid(f.ProductID) {
 		add("a.product_id = $%d::uuid", f.ProductID)
 	} else if f.ProductID != "" {
 		return application.Result{Items: []application.Asset{}}, nil
@@ -285,31 +283,31 @@ func (r *Repository) List(ctx context.Context, f application.Filter) (applicatio
 	if f.RestrictLocations {
 		ids := make([]string, 0, len(f.LocationIDs))
 		for _, id := range f.LocationIDs {
-			if validUUID(id) {
+			if uuidcheck.Valid(id) {
 				ids = append(ids, id)
 			}
 		}
 		add("a.location_id = ANY($%d::uuid[])", ids)
 	}
-	if validUUID(f.LocationID) {
+	if uuidcheck.Valid(f.LocationID) {
 		add("a.location_id = $%d::uuid", f.LocationID)
 	} else if f.LocationID != "" {
 		return application.Result{Items: []application.Asset{}}, nil
 	}
 	if f.AssigneeID != "" {
-		if !validUUID(f.AssigneeID) {
+		if !uuidcheck.Valid(f.AssigneeID) {
 			return application.Result{Items: []application.Asset{}}, nil
 		}
 		add("EXISTS (SELECT 1 FROM assets.asset_assignments s WHERE s.asset_id = a.id AND s.returned_at IS NULL AND s.assignee_id = $%d::uuid)", f.AssigneeID)
 	}
 	if f.AssignedToUser != "" {
-		if !validUUID(f.AssignedToUser) {
+		if !uuidcheck.Valid(f.AssignedToUser) {
 			return application.Result{Items: []application.Asset{}}, nil
 		}
 		add("EXISTS (SELECT 1 FROM assets.asset_assignments s WHERE s.asset_id = a.id AND s.returned_at IS NULL AND s.assignee_type = 'user' AND s.assignee_id = $%d::uuid)", f.AssignedToUser)
 	}
 	if f.AssignedToLocation != "" {
-		if !validUUID(f.AssignedToLocation) {
+		if !uuidcheck.Valid(f.AssignedToLocation) {
 			return application.Result{Items: []application.Asset{}}, nil
 		}
 		add("EXISTS (SELECT 1 FROM assets.asset_assignments s WHERE s.asset_id = a.id AND s.returned_at IS NULL AND s.assignee_type = 'location' AND s.assignee_id = $%d::uuid)", f.AssignedToLocation)
@@ -324,7 +322,7 @@ func (r *Repository) List(ctx context.Context, f application.Filter) (applicatio
 		conds = append(conds, termCondition(t, &args))
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result{}, application.ErrInvalidCursor
 		}
 		add("a.id > $%d::uuid", page.Cursor)
@@ -368,7 +366,7 @@ func prefixColumns(alias string) string {
 }
 
 func (r *Repository) Assignments(ctx context.Context, assetID string) ([]application.Assignment, error) {
-	if !validUUID(assetID) {
+	if !uuidcheck.Valid(assetID) {
 		return []application.Assignment{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT `+assignmentColumns+` FROM assets.asset_assignments WHERE asset_id = $1::uuid ORDER BY assigned_at DESC, id DESC LIMIT 200`, assetID)
@@ -387,38 +385,10 @@ func (r *Repository) Assignments(ctx context.Context, assetID string) ([]applica
 	return out, rows.Err()
 }
 
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
-}
-
-// validUUIDs drops malformed ids so a bad id never turns into a cast error for the whole lookup.
-func validUUIDs(in []string) []string {
-	out := make([]string, 0, len(in))
-	for _, id := range in {
-		if validUUID(id) {
-			out = append(out, id)
-		}
-	}
-	return out
-}
-
 // Locations returns assetID -> location id for the assets among ids that have a location.
 func (r *Repository) Locations(ctx context.Context, assetIDs []string) (map[string]string, error) {
 	out := map[string]string{}
-	if assetIDs = validUUIDs(assetIDs); len(assetIDs) == 0 {
+	if assetIDs = uuidcheck.Filter(assetIDs); len(assetIDs) == 0 {
 		return out, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT id::text, location_id::text FROM assets.assets WHERE id = ANY($1::uuid[]) AND location_id IS NOT NULL`, assetIDs)
@@ -441,7 +411,7 @@ const MaxHeldAssetsRows = 5000
 
 func (r *Repository) UserHolders(ctx context.Context, assetIDs []string) (map[string]string, error) {
 	out := map[string]string{}
-	if assetIDs = validUUIDs(assetIDs); len(assetIDs) == 0 {
+	if assetIDs = uuidcheck.Filter(assetIDs); len(assetIDs) == 0 {
 		return out, nil
 	}
 	rows, err := r.pool.Query(ctx, `
@@ -463,7 +433,7 @@ func (r *Repository) UserHolders(ctx context.Context, assetIDs []string) (map[st
 
 func (r *Repository) AssetsHeldByUsers(ctx context.Context, userIDs []string, limit int) (map[string][]string, error) {
 	out := map[string][]string{}
-	if userIDs = validUUIDs(userIDs); len(userIDs) == 0 || limit <= 0 {
+	if userIDs = uuidcheck.Filter(userIDs); len(userIDs) == 0 || limit <= 0 {
 		return out, nil
 	}
 	limit = min(limit, MaxHeldAssetsRows)

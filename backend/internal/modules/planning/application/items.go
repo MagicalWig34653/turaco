@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // ItemLink is one record an Initiative includes.
@@ -86,7 +87,7 @@ func (s *Service) AddItem(ctx context.Context, c Caller, p Principal, initiative
 	if err != nil {
 		return ItemLink{}, false, err
 	}
-	if !uuidPattern.MatchString(initiativeID) {
+	if !uuidcheck.Valid(initiativeID) {
 		return ItemLink{}, false, ErrNotFound
 	}
 	initiativeID = strings.ToLower(initiativeID)
@@ -155,7 +156,7 @@ func (s *Service) RemoveItem(ctx context.Context, c Caller, p Principal, initiat
 	if err != nil {
 		return err
 	}
-	if !uuidPattern.MatchString(initiativeID) {
+	if !uuidcheck.Valid(initiativeID) {
 		return ErrNotFound
 	}
 	if !oneOf(itemType, ItemTypes) {

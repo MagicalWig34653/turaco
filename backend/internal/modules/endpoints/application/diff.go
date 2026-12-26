@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/endpoints/application/evaluation"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Diff (F6 slice 4) compares two Devices or two Directory Groups with the evaluator and the stored assignments. It
@@ -57,17 +58,17 @@ func (s *Service) DeviceDiff(ctx context.Context, p Principal, leftID, rightID s
 	if f.Kind != "" && !slices.Contains(ArtifactKinds, f.Kind) {
 		return DeviceDiff{}, invalid("kind must be one of %s", strings.Join(ArtifactKinds, ", "))
 	}
-	if !validUUID(leftID) {
+	if !uuidcheck.Valid(leftID) {
 		return DeviceDiff{}, ErrNotFound
 	}
-	if !validUUID(rightID) {
+	if !uuidcheck.Valid(rightID) {
 		return DeviceDiff{}, invalid("otherDeviceId is required and must be a device id")
 	}
 	if leftID == rightID {
 		return DeviceDiff{}, invalid("otherDeviceId must differ from the device")
 	}
 	page := f.Page.Normalize()
-	if page.Cursor != "" && !validUUID(page.Cursor) {
+	if page.Cursor != "" && !uuidcheck.Valid(page.Cursor) {
 		return DeviceDiff{}, ErrInvalidCursor
 	}
 	return inSnapshot(ctx, s, func(ctx context.Context) (DeviceDiff, error) {
@@ -234,10 +235,10 @@ func (s *Service) GroupDiff(ctx context.Context, p Principal, leftID, rightID st
 	if f.Kind != "" && !slices.Contains(ArtifactKinds, f.Kind) {
 		return GroupDiff{}, invalid("kind must be one of %s", strings.Join(ArtifactKinds, ", "))
 	}
-	if !validUUID(leftID) {
+	if !uuidcheck.Valid(leftID) {
 		return GroupDiff{}, ErrNotFound
 	}
-	if !validUUID(rightID) {
+	if !uuidcheck.Valid(rightID) {
 		return GroupDiff{}, invalid("otherGroupId is required and must be a group id")
 	}
 	if leftID == rightID {
@@ -247,7 +248,7 @@ func (s *Service) GroupDiff(ctx context.Context, p Principal, leftID, rightID st
 	if page.Limit > MaxGroupViewArtifacts {
 		page.Limit = MaxGroupViewArtifacts
 	}
-	if page.Cursor != "" && !validUUID(page.Cursor) {
+	if page.Cursor != "" && !uuidcheck.Valid(page.Cursor) {
 		return GroupDiff{}, ErrInvalidCursor
 	}
 	return inSnapshot(ctx, s, func(ctx context.Context) (GroupDiff, error) {

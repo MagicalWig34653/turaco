@@ -14,6 +14,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Deployment planning (F9 G2). A Deployment is the Desired Software State of one approved Software Version with
@@ -126,7 +127,7 @@ func validDeploymentInput(in DeploymentInput) (DeploymentInput, error) {
 	if !slices.Contains(DeploymentIntents, in.Intent) {
 		return DeploymentInput{}, invalid("intent must be one of %s", strings.Join(DeploymentIntents, ", "))
 	}
-	if !validUUID(in.SoftwareVersionID) {
+	if !uuidcheck.Valid(in.SoftwareVersionID) {
 		return DeploymentInput{}, invalid("softwareVersionId must be a software version id")
 	}
 	in.Name, in.SoftwareVersionID = name, strings.ToLower(in.SoftwareVersionID)
@@ -267,7 +268,7 @@ func (s *Service) deploymentPreamble(c Caller, p Principal, expected *int, id st
 	if expected == nil && id != "" {
 		return invalid("expectedVersion is required")
 	}
-	if id != "" && !validUUID(id) {
+	if id != "" && !uuidcheck.Valid(id) {
 		return ErrNotFound
 	}
 	return nil
@@ -418,7 +419,7 @@ func (s *Service) UpdateDeployment(ctx context.Context, c Caller, p Principal, i
 // ringWindows reads the Change a ring input names before the edit transaction (nil when it names none or an
 // invalid id; validRing refuses those).
 func (s *Service) ringWindows(ctx context.Context, in RingInput) (map[string]ChangeWindow, error) {
-	if in.ChangeID == nil || !validUUID(*in.ChangeID) {
+	if in.ChangeID == nil || !uuidcheck.Valid(*in.ChangeID) {
 		return map[string]ChangeWindow{}, nil
 	}
 	return s.changes.Lookup(ctx, []string{strings.ToLower(*in.ChangeID)})
@@ -454,7 +455,7 @@ func (s *Service) validRing(ctx context.Context, tx pgx.Tx, p Principal, in Ring
 	if in.NoWindowRequired && in.ChangeID != nil {
 		return DeploymentRing{}, invalid("a ring either has a change window or runs without one")
 	}
-	if !validUUID(in.TargetSetID) {
+	if !uuidcheck.Valid(in.TargetSetID) {
 		return DeploymentRing{}, invalid("targetSetId must be a target set id")
 	}
 	r := DeploymentRing{Position: pos, Name: name, TargetSetID: strings.ToLower(in.TargetSetID), ApprovalRequired: in.ApprovalRequired,
@@ -478,7 +479,7 @@ func (s *Service) validRing(ctx context.Context, tx pgx.Tx, p Principal, in Ring
 		return DeploymentRing{}, &GateError{Code: IssueNoWindowHighImpact}
 	}
 	if in.ChangeID != nil {
-		if !validUUID(*in.ChangeID) {
+		if !uuidcheck.Valid(*in.ChangeID) {
 			return DeploymentRing{}, invalid("changeId must be a change id")
 		}
 		id := strings.ToLower(*in.ChangeID)
@@ -903,7 +904,7 @@ func (s *Service) ValidateDeployment(ctx context.Context, p Principal, id string
 	if !p.DeploymentsManage {
 		return PlanValidation{}, ErrForbidden
 	}
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return PlanValidation{}, ErrNotFound
 	}
 	done, err := s.beginEvaluation(p.UserID)
@@ -977,7 +978,7 @@ func normalizeApprover(approver Approver) (Approver, error) {
 		out **string
 	}{{approver.UserID, &out.UserID}, {approver.TeamID, &out.TeamID}} {
 		if a.in != nil {
-			if !validUUID(*a.in) {
+			if !uuidcheck.Valid(*a.in) {
 				return Approver{}, invalid("the approver must be a user or team id")
 			}
 			v := strings.ToLower(*a.in)
@@ -1245,7 +1246,7 @@ func (s *Service) OnApprovalDecided(ctx context.Context, tx pgx.Tx, ev events.Ou
 	if p.ApprovalID == "" {
 		return events.Permanent(fmt.Errorf("approval decision of deployment %s carries no approval id", p.SubjectID))
 	}
-	if !validUUID(p.SubjectID) {
+	if !uuidcheck.Valid(p.SubjectID) {
 		return events.Permanent(errors.New("approval decision names an invalid deployment id"))
 	}
 	cur, err := s.store.LockDeploymentTx(ctx, tx, strings.ToLower(p.SubjectID))
@@ -1293,7 +1294,7 @@ func (s *Service) ListDeployments(ctx context.Context, p Principal, f Deployment
 	if f.Status != "" && !slices.Contains(DeploymentStatuses, f.Status) {
 		return DeploymentResult{}, invalid("status must be one of %s", strings.Join(DeploymentStatuses, ", "))
 	}
-	if (f.ProductID != "" && !validUUID(f.ProductID)) || (f.VersionID != "" && !validUUID(f.VersionID)) {
+	if (f.ProductID != "" && !uuidcheck.Valid(f.ProductID)) || (f.VersionID != "" && !uuidcheck.Valid(f.VersionID)) {
 		return DeploymentResult{Items: []Deployment{}}, nil
 	}
 	f.ProductID, f.VersionID = strings.ToLower(f.ProductID), strings.ToLower(f.VersionID)
@@ -1313,7 +1314,7 @@ func (s *Service) ListDeployments(ctx context.Context, p Principal, f Deployment
 // (approver Team members while the Approval is pending); others get not found. A Change the reader may not read
 // is returned as a hidden placeholder (id only).
 func (s *Service) GetDeployment(ctx context.Context, p Principal, id string) (DeploymentDetail, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return DeploymentDetail{}, ErrNotFound
 	}
 	id = strings.ToLower(id)

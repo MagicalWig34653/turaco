@@ -77,14 +77,7 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func parsePage(w http.ResponseWriter, r *http.Request) (application.Page, bool) {
-	p := application.Page{Cursor: r.URL.Query().Get("cursor")}
-	limit, err := httpx.ParseLimit(r)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "organization.invalid_limit", "The limit must be a positive integer.")
-		return p, false
-	}
-	p.Limit = limit
-	return p.Normalize(), true
+	return httpx.ParsePage(w, r, "organization.invalid_limit")
 }
 
 func parseQuery(w http.ResponseWriter, r *http.Request) (string, bool) {

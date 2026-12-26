@@ -13,6 +13,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/integrations/intune"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Audit actions of a management ingestion run. Entries carry counts and enumerated codes only; names,
@@ -936,7 +937,7 @@ func (s *Service) GetArtifact(ctx context.Context, p Principal, id string) (Arti
 	if !p.canViewManagement() {
 		return ArtifactDetail{}, ErrForbidden
 	}
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return ArtifactDetail{}, ErrNotFound
 	}
 	a, err := s.store.GetArtifact(ctx, id)
@@ -979,7 +980,7 @@ func (s *Service) ListDeviceObservations(ctx context.Context, p Principal, devic
 	if !p.canViewManagement() || !p.canView() {
 		return ObservationResult{}, ErrForbidden
 	}
-	if !validUUID(deviceID) {
+	if !uuidcheck.Valid(deviceID) {
 		return ObservationResult{}, ErrNotFound
 	}
 	if _, err := s.store.GetDevice(ctx, deviceID); err != nil {

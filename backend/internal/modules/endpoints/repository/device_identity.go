@@ -8,11 +8,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/endpoints/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // DeviceIdentity returns the identity and last observation of one Device (nil when unknown or the id is no UUID).
 func (r *Repository) DeviceIdentity(ctx context.Context, id string) (*application.DeviceIdentityRow, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return nil, nil
 	}
 	var d application.DeviceIdentityRow

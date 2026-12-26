@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Personal Microsoft Teams cards (F15 slice T-B, ADR-0036). A personal card is a Notification Delivery of channel
@@ -169,7 +170,7 @@ func (t *TeamsPersonalSender) Handle(ctx context.Context, job jobs.Job) error {
 	var p struct {
 		DeliveryID string `json:"deliveryId"`
 	}
-	if err := json.Unmarshal(job.Payload, &p); err != nil || !validUUID(p.DeliveryID) {
+	if err := json.Unmarshal(job.Payload, &p); err != nil || !uuidcheck.Valid(p.DeliveryID) {
 		return jobs.Permanent(errors.New("teams personal job: invalid payload"))
 	}
 	d, n, userID, err := claimDelivery(ctx, t.pool, p.DeliveryID, ChannelTeamsPersonal, teamsPersonalMaxAttempts)

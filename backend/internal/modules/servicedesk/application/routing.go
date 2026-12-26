@@ -10,6 +10,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/search"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Queue routing rules (docs/product/f5-service-desk-design.md): an ordered list of declarative rules over the intake
@@ -135,7 +136,7 @@ func cleanRule(in RoutingInput) (RoutingInput, error) {
 		return in, err
 	}
 	in.Name = name
-	if !uuidPattern.MatchString(strings.ToLower(in.QueueID)) {
+	if !uuidcheck.Valid(strings.ToLower(in.QueueID)) {
 		return in, invalid("queueId must be a Queue id")
 	}
 	in.QueueID = strings.ToLower(in.QueueID)

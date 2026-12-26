@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/presence/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores settings, entries and Team minimums.
@@ -23,33 +24,6 @@ func New(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
 
 func (r *Repository) InTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, r.pool, fn)
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, ch := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if ch != '-' {
-				return false
-			}
-		case !(ch >= '0' && ch <= '9' || ch >= 'a' && ch <= 'f' || ch >= 'A' && ch <= 'F'):
-			return false
-		}
-	}
-	return true
-}
-
-func validIDs(in []string) []string {
-	out := []string{}
-	for _, s := range in {
-		if validUUID(s) {
-			out = append(out, s)
-		}
-	}
-	return out
 }
 
 // ---- Settings --------------------------------------------------------------------------------------------
@@ -142,7 +116,7 @@ func (r *Repository) InsertEntryTx(ctx context.Context, tx pgx.Tx, e application
 }
 
 func (r *Repository) LockEntryTx(ctx context.Context, tx pgx.Tx, id string) (application.Entry, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Entry{}, application.ErrNotFound
 	}
 	e, err := scanEntry(tx.QueryRow(ctx, `SELECT `+entryCols+` FROM presence.entries WHERE id = $1::uuid FOR UPDATE`, id))
@@ -188,7 +162,7 @@ func (r *Repository) CountActiveEntriesTx(ctx context.Context, tx pgx.Tx, userID
 // application.MaxEntryRows rows match. It applies the viewer-scope filter in SQL: a row is returned only when its User is in both
 // userIDs and scope, so a missing check in the application cannot leak rows.
 func (r *Repository) EntriesInWindow(ctx context.Context, scope, userIDs []string, from, to time.Time) ([]application.Entry, error) {
-	scope, userIDs = validIDs(scope), validIDs(userIDs)
+	scope, userIDs = uuidcheck.Filter(scope), uuidcheck.Filter(userIDs)
 	if len(scope) == 0 || len(userIDs) == 0 {
 		return nil, nil
 	}
@@ -238,7 +212,7 @@ func scanMinimum(row pgx.Row) (application.Minimum, error) {
 }
 
 func (r *Repository) GetMinimum(ctx context.Context, teamID string) (application.Minimum, bool, error) {
-	if !validUUID(teamID) {
+	if !uuidcheck.Valid(teamID) {
 		return application.Minimum{}, false, nil
 	}
 	m, err := scanMinimum(r.pool.QueryRow(ctx, `SELECT `+minCols+` FROM presence.team_coverage_minimums WHERE team_id = $1::uuid`, teamID))

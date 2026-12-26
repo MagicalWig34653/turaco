@@ -21,6 +21,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Permission keys of the AI platform (registered in platform/permissions).
@@ -182,7 +183,7 @@ func (s *Service) gate(ctx context.Context, c Caller) (Settings, error) {
 	if !s.cfg.Enabled {
 		return Settings{}, ErrDisabled
 	}
-	if c.UserID == "" || c.TenantID == "" || !uuidRE.MatchString(c.SessionID) || !c.Has(PermUse) {
+	if c.UserID == "" || c.TenantID == "" || !uuidcheck.Valid(c.SessionID) || !c.Has(PermUse) {
 		return Settings{}, ErrForbidden
 	}
 	st, err := s.store.GetSettings(ctx)
@@ -299,7 +300,7 @@ func (s *Service) Turn(ctx context.Context, c Caller, in TurnInput) (TurnResult,
 	}
 	var named []ResourceRef
 	for _, r := range in.Context {
-		if !slices.Contains(types, r.Type) || !uuidRE.MatchString(r.ID) {
+		if !slices.Contains(types, r.Type) || !uuidcheck.Valid(r.ID) {
 			return TurnResult{}, invalid("context records need a known type and a UUID")
 		}
 		named = append(named, ResourceRef{Type: r.Type, ID: strings.ToLower(r.ID)})

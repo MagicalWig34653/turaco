@@ -3,6 +3,8 @@ package application
 import (
 	"context"
 	"strings"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Lookup returns the Services among ids (at most MaxLookupIDs), keyed by id
@@ -15,7 +17,7 @@ func (s *App) Lookup(ctx context.Context, ids []string) (map[string]Service, err
 	}
 	norm := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if uuidPattern.MatchString(id) {
+		if uuidcheck.Valid(id) {
 			norm = append(norm, strings.ToLower(id))
 		}
 	}

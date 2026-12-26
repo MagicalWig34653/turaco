@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // CSV import and bulk operations (F14 design section 1.6): a stored dry-run preview first, then an all-or-nothing
@@ -422,7 +423,7 @@ func ValidBulkInput(in BulkInput) ([]string, error) {
 	var ids []string
 	for _, id := range in.UserIDs {
 		id = strings.ToLower(strings.TrimSpace(id))
-		if !validUUID(id) {
+		if !uuidcheck.ValidLower(id) {
 			return nil, invalid("userIds must be UUIDs")
 		}
 		if !seen[id] {
@@ -431,23 +432,6 @@ func ValidBulkInput(in BulkInput) ([]string, error) {
 		}
 	}
 	return ids, nil
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f'):
-			return false
-		}
-	}
-	return true
 }
 
 // RequiredPermission is the manage permission a batch kind needs, both at preview and at apply.

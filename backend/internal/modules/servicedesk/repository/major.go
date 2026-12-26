@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/servicedesk/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var _ application.MajorStore = (*Repository)(nil)
@@ -41,7 +42,7 @@ func (r *Repository) InsertMajorTx(ctx context.Context, tx pgx.Tx, m application
 }
 
 func (r *Repository) LockMajorTx(ctx context.Context, tx pgx.Tx, id string) (application.MajorIncident, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.MajorIncident{}, application.ErrNotFound
 	}
 	m, err := scanMajor(tx.QueryRow(ctx, `SELECT `+majorCols+` FROM servicedesk.major_incidents m WHERE m.id = $1::uuid FOR UPDATE`, id), false)
@@ -76,7 +77,7 @@ func (r *Repository) AddUpdateTx(ctx context.Context, tx pgx.Tx, id string, u ap
 }
 
 func (r *Repository) GetMajor(ctx context.Context, id, viewer string) (application.MajorIncident, error) {
-	if !validUUID(id) || !validUUID(viewer) {
+	if !uuidcheck.Valid(id) || !uuidcheck.Valid(viewer) {
 		return application.MajorIncident{}, application.ErrNotFound
 	}
 	m, err := scanMajor(r.pool.QueryRow(ctx, `SELECT `+majorView+` FROM servicedesk.major_incidents m WHERE m.id = $2::uuid`, viewer, id), true)
@@ -91,7 +92,7 @@ func (r *Repository) GetMajor(ctx context.Context, id, viewer string) (applicati
 
 func (r *Repository) ListMajor(ctx context.Context, viewer string, activeOnly, includeExercises bool, page application.Page) (application.MajorResult, error) {
 	page = page.Normalize()
-	if !validUUID(viewer) {
+	if !uuidcheck.Valid(viewer) {
 		return application.MajorResult{Items: []application.MajorIncident{}}, nil
 	}
 	args := []any{viewer}
@@ -103,7 +104,7 @@ func (r *Repository) ListMajor(ctx context.Context, viewer string, activeOnly, i
 		cond += " AND NOT m.is_exercise"
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.MajorResult{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -135,7 +136,7 @@ func (r *Repository) ListMajor(ctx context.Context, viewer string, activeOnly, i
 }
 
 func (r *Repository) Updates(ctx context.Context, id string) ([]application.MajorUpdate, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return []application.MajorUpdate{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT * FROM (SELECT id::text, author_user_id::text, status, body, created_at FROM servicedesk.major_incident_updates
@@ -191,7 +192,7 @@ func (r *Repository) Subscribers(ctx context.Context, tx pgx.Tx, id, after strin
 }
 
 func (r *Repository) LinkTicketTx(ctx context.Context, tx pgx.Tx, majorID, ticketID string) (string, string, error) {
-	if !validUUID(ticketID) {
+	if !uuidcheck.Valid(ticketID) {
 		return "", "", application.ErrNotFound
 	}
 	var reporter, affected string
@@ -245,7 +246,7 @@ func (r *Repository) MajorReference(ctx context.Context, tx pgx.Tx, id string) (
 }
 
 func (r *Repository) UnlinkTicketTx(ctx context.Context, tx pgx.Tx, majorID, ticketID string) (bool, error) {
-	if !validUUID(ticketID) {
+	if !uuidcheck.Valid(ticketID) {
 		return false, application.ErrNotFound
 	}
 	tag, err := tx.Exec(ctx, `UPDATE servicedesk.tickets SET major_incident_id = NULL, version = version + 1, updated_at = now()
@@ -257,7 +258,7 @@ func (r *Repository) UnlinkTicketTx(ctx context.Context, tx pgx.Tx, majorID, tic
 }
 
 func (r *Repository) MajorTickets(ctx context.Context, majorID string) ([]application.Ticket, error) {
-	if !validUUID(majorID) {
+	if !uuidcheck.Valid(majorID) {
 		return []application.Ticket{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT `+columns+` FROM servicedesk.tickets WHERE major_incident_id = $1::uuid ORDER BY id DESC LIMIT 200`, majorID)
@@ -286,7 +287,7 @@ func scopeArgs(scope application.TicketScope) (bool, []string, any) {
 		ids = []string{}
 	}
 	var user any
-	if validUUID(scope.UserID) {
+	if uuidcheck.Valid(scope.UserID) {
 		user = scope.UserID
 	}
 	return scope.All, ids, user
@@ -295,7 +296,7 @@ func scopeArgs(scope application.TicketScope) (bool, []string, any) {
 // VisibleMajorCounts implements application.MajorStore.
 func (r *Repository) VisibleMajorCounts(ctx context.Context, majorIDs []string, scope application.TicketScope) (map[string]int, error) {
 	out := map[string]int{}
-	ids := validUUIDs(majorIDs)
+	ids := uuidcheck.Filter(majorIDs)
 	if len(ids) == 0 {
 		return out, nil
 	}
@@ -317,19 +318,9 @@ func (r *Repository) VisibleMajorCounts(ctx context.Context, majorIDs []string, 
 	return out, rows.Err()
 }
 
-func validUUIDs(in []string) []string {
-	out := make([]string, 0, len(in))
-	for _, s := range in {
-		if validUUID(s) {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
 // LocationIDs implements application.MajorStore.
 func (r *Repository) LocationIDs(ctx context.Context, id string) ([]string, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return []string{}, nil
 	}
 	return queryIDs(ctx, r.pool, id)

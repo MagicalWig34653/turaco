@@ -3,6 +3,8 @@ package application
 import (
 	"context"
 	"time"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // MaxGraphRows bounds every directory-graph lookup. A lookup that had more rows returns the first MaxGraphRows
@@ -75,7 +77,7 @@ func (g *DirectoryGraph) GroupsByExternalIDs(ctx context.Context, providerKey st
 }
 
 func (g *DirectoryGraph) GroupsByIDs(ctx context.Context, providerKey string, ids []string, limit int) ([]DirectoryGroupRef, bool, error) {
-	valid := validIDs(ids)
+	valid := uuidcheck.Filter(ids)
 	if providerKey == "" || len(valid) == 0 {
 		return nil, false, nil
 	}
@@ -83,7 +85,7 @@ func (g *DirectoryGraph) GroupsByIDs(ctx context.Context, providerKey string, id
 }
 
 func (g *DirectoryGraph) NestingUp(ctx context.Context, providerKey string, groupIDs []string, limit int) ([]GroupNestingEdge, bool, error) {
-	valid := validIDs(groupIDs)
+	valid := uuidcheck.Filter(groupIDs)
 	if providerKey == "" || len(valid) == 0 {
 		return nil, false, nil
 	}
@@ -91,7 +93,7 @@ func (g *DirectoryGraph) NestingUp(ctx context.Context, providerKey string, grou
 }
 
 func (g *DirectoryGraph) NestingDown(ctx context.Context, providerKey string, groupIDs []string, limit int) ([]GroupNestingEdge, bool, error) {
-	valid := validIDs(groupIDs)
+	valid := uuidcheck.Filter(groupIDs)
 	if providerKey == "" || len(valid) == 0 {
 		return nil, false, nil
 	}
@@ -99,7 +101,7 @@ func (g *DirectoryGraph) NestingDown(ctx context.Context, providerKey string, gr
 }
 
 func (g *DirectoryGraph) UserMemberships(ctx context.Context, providerKey string, userIDs []string, limit int) ([]GroupUserMembership, bool, error) {
-	valid := validIDs(userIDs)
+	valid := uuidcheck.Filter(userIDs)
 	if providerKey == "" || len(valid) == 0 {
 		return nil, false, nil
 	}
@@ -107,7 +109,7 @@ func (g *DirectoryGraph) UserMemberships(ctx context.Context, providerKey string
 }
 
 func (g *DirectoryGraph) GroupMembers(ctx context.Context, providerKey string, groupIDs []string, limit int) ([]GroupUserMembership, bool, error) {
-	valid := validIDs(groupIDs)
+	valid := uuidcheck.Filter(groupIDs)
 	if providerKey == "" || len(valid) == 0 {
 		return nil, false, nil
 	}
@@ -118,7 +120,7 @@ func (g *DirectoryGraph) GroupMembers(ctx context.Context, providerKey string, g
 // without one has no synced membership data: their memberships are unknown, not empty.
 func (g *DirectoryGraph) UsersWithIdentity(ctx context.Context, providerKey string, userIDs []string) (map[string]bool, error) {
 	out := map[string]bool{}
-	valid := validIDs(userIDs)
+	valid := uuidcheck.Filter(userIDs)
 	if providerKey == "" || len(valid) == 0 {
 		return out, nil
 	}

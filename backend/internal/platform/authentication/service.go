@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"sync"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // ErrTemporarilyUnavailable means session creation timed out waiting for a
@@ -26,8 +26,6 @@ var ErrTemporarilyUnavailable = errors.New("authentication: temporarily unavaila
 var ErrInvalidSession = errors.New("authentication: invalid session")
 
 const defaultTouchInterval = time.Minute
-
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // SessionRevocationHook joins credential and account-status revocation in the caller's transaction.
 type SessionRevocationHook func(context.Context, pgx.Tx, string, string, audit.Actor, string, time.Time) error
@@ -124,13 +122,13 @@ func (s *Service) CreateLogin(ctx context.Context, p LoginSession) (string, Sess
 
 func (s *Service) create(ctx context.Context, p LoginSession) (string, Session, error) {
 	userID, authMethod := p.UserID, p.AuthMethod
-	if !uuidPattern.MatchString(userID) {
+	if !uuidcheck.Valid(userID) {
 		return "", Session{}, errors.New("create session: user id must be a UUID")
 	}
 	if authMethod == "" {
 		return "", Session{}, errors.New("create session: auth method is required")
 	}
-	if p.ReplaceSessionID != "" && !uuidPattern.MatchString(p.ReplaceSessionID) {
+	if p.ReplaceSessionID != "" && !uuidcheck.Valid(p.ReplaceSessionID) {
 		return "", Session{}, errors.New("create session: replaced session id must be a UUID")
 	}
 	token, err := newToken()
@@ -230,12 +228,12 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Session, erro
 // Revoke ends a session. It is idempotent: unknown or already revoked
 // sessions return nil and produce no audit event.
 func (s *Service) Revoke(ctx context.Context, sessionID, actorID, correlationID string) error {
-	if !uuidPattern.MatchString(sessionID) {
+	if !uuidcheck.Valid(sessionID) {
 		return errors.New("revoke session: session id must be a UUID")
 	}
 	actor := audit.SystemActor("system")
 	if actorID != "" {
-		if !uuidPattern.MatchString(actorID) {
+		if !uuidcheck.Valid(actorID) {
 			return errors.New("revoke session: actor id must be a UUID")
 		}
 		actor = audit.UserActor(actorID)
@@ -293,7 +291,7 @@ func RevokeUserSessionsByMethod(ctx context.Context, tx pgx.Tx, userID, authMeth
 
 // revokeSessions implements both; an empty authMethod means every method.
 func revokeSessions(ctx context.Context, tx pgx.Tx, userID, authMethod, reason string, actor audit.Actor, correlationID string, now time.Time) (int, error) {
-	if !uuidPattern.MatchString(userID) {
+	if !uuidcheck.Valid(userID) {
 		return 0, errors.New("revoke user sessions: user id must be a UUID")
 	}
 	if reason == "" {

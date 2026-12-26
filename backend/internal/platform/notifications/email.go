@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // EmailJobType is the job that sends one email delivery (payload: deliveryId).
@@ -110,7 +111,7 @@ func (e *EmailSender) Handle(ctx context.Context, job jobs.Job) error {
 	var payload struct {
 		DeliveryID string `json:"deliveryId"`
 	}
-	if err := json.Unmarshal(job.Payload, &payload); err != nil || !validUUID(payload.DeliveryID) {
+	if err := json.Unmarshal(job.Payload, &payload); err != nil || !uuidcheck.Valid(payload.DeliveryID) {
 		return jobs.Permanent(errors.New("email job: invalid payload"))
 	}
 

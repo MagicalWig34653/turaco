@@ -10,6 +10,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // External Parties (F14 slice A-G, ADR-0034 point 4, design section 6). An External Party is the company or person
@@ -145,7 +146,7 @@ func (e *ExternalParties) ListSponsored(ctx context.Context, c Caller) ([]Sponso
 	if err := c.validate(); err != nil {
 		return nil, err
 	}
-	if c.Actor.UserID == "" || !validUUID(c.Actor.UserID) {
+	if c.Actor.UserID == "" || !uuidcheck.ValidLower(c.Actor.UserID) {
 		return nil, ErrForbidden
 	}
 	return e.store.ListSponsoredParties(ctx, strings.ToLower(c.Actor.UserID))
@@ -181,7 +182,7 @@ func (e *ExternalParties) Create(ctx context.Context, c Caller, in NewExternalPa
 		return ExternalParty{}, err
 	}
 	in.SponsorUserID = strings.ToLower(in.SponsorUserID)
-	if !validUUID(in.SponsorUserID) {
+	if !uuidcheck.ValidLower(in.SponsorUserID) {
 		return ExternalParty{}, invalid("sponsorUserId must be a user id")
 	}
 	if in.Notes, err = cleanPartyNotes(in.Notes); err != nil {
@@ -216,7 +217,7 @@ func (e *ExternalParties) Update(ctx context.Context, c Caller, id string, in Ex
 	}
 	if in.SponsorUserID != nil {
 		s := strings.ToLower(*in.SponsorUserID)
-		if !validUUID(s) {
+		if !uuidcheck.ValidLower(s) {
 			return ExternalParty{}, invalid("sponsorUserId must be a user id")
 		}
 		in.SponsorUserID = &s

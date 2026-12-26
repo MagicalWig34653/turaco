@@ -16,6 +16,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Service performs Remote Access operations. Audit actions are remoteaccess.session.<operation> (requested,
@@ -56,14 +57,13 @@ func (s *Service) WithClock(now func() time.Time) *Service {
 }
 
 var (
-	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	// providerKey mirrors the provider column CHECK.
 	providerKey = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,39}$`)
 	systemActor = audit.SystemActor("remoteaccess-workflow")
 )
 
 func checkID(id string) (string, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return "", invalid("ids must be UUIDs")
 	}
 	return strings.ToLower(id), nil
@@ -186,7 +186,7 @@ func (s *Service) commit(ctx context.Context, tx pgx.Tx, c Caller, cur, next Ses
 // access (when not nil) is checked first: a caller who may not touch the session sees ErrNotFound, never a
 // version or status refusal.
 func (s *Service) lock(ctx context.Context, tx pgx.Tx, id string, access func(Session) bool, expected int, op string, from ...string) (Session, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Session{}, ErrNotFound
 	}
 	cur, err := s.store.LockSessionTx(ctx, tx, strings.ToLower(id))
@@ -613,7 +613,7 @@ func (s *Service) OnApprovalDecided(ctx context.Context, tx pgx.Tx, ev events.Ou
 	if p.ApprovalID == "" {
 		return events.Permanent(fmt.Errorf("approval decision of session %s carries no approval id", p.SubjectID))
 	}
-	if !uuidPattern.MatchString(p.SubjectID) {
+	if !uuidcheck.Valid(p.SubjectID) {
 		return events.Permanent(errors.New("approval decision names an invalid session id"))
 	}
 	cur, err := s.store.LockSessionTx(ctx, tx, strings.ToLower(p.SubjectID))

@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -16,6 +15,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Service performs Change operations. Audit actions are
@@ -53,8 +53,6 @@ func (s *Service) WithClock(now func() time.Time) *Service {
 	s.now = now
 	return s
 }
-
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 func publish(ctx context.Context, tx pgx.Tx, c Caller, typ string, payload map[string]any) error {
 	var actor *string
@@ -94,7 +92,7 @@ func strPtr(s string) *string {
 func userPtr(c Caller) *string { return strPtr(c.Actor.UserID) }
 
 func checkID(id string) (string, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return "", invalid("ids must be UUIDs")
 	}
 	return strings.ToLower(id), nil
@@ -190,7 +188,7 @@ func (s *Service) recordTransition(ctx context.Context, tx pgx.Tx, c Caller, id 
 
 // lockStatus locks a Change, checks the version and that the status is one of from.
 func (s *Service) lockStatus(ctx context.Context, tx pgx.Tx, id string, expected *int, op string, from ...string) (Change, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Change{}, ErrNotFound
 	}
 	cur, err := s.store.LockTx(ctx, tx, strings.ToLower(id))
@@ -482,7 +480,7 @@ func (s *Service) AddAffected(ctx context.Context, c Caller, p Principal, change
 	if !p.Manage {
 		return AffectedLink{}, false, ErrForbidden
 	}
-	if !uuidPattern.MatchString(changeID) {
+	if !uuidcheck.Valid(changeID) {
 		return AffectedLink{}, false, ErrNotFound
 	}
 	changeID = strings.ToLower(changeID)
@@ -550,7 +548,7 @@ func (s *Service) RemoveAffected(ctx context.Context, c Caller, p Principal, cha
 	if err != nil {
 		return err
 	}
-	if !uuidPattern.MatchString(changeID) {
+	if !uuidcheck.Valid(changeID) {
 		return ErrNotFound
 	}
 	if !oneOf(targetType, AffectedTargets) {

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // checkTarget verifies that the record a Service wants to depend on exists
@@ -86,7 +87,7 @@ func (s *App) AddDependency(ctx context.Context, c Caller, p Principal, serviceI
 	if err := p.require(true); err != nil {
 		return Link{}, false, err
 	}
-	if !uuidPattern.MatchString(serviceID) {
+	if !uuidcheck.Valid(serviceID) {
 		return Link{}, false, ErrNotFound
 	}
 	serviceID = strings.ToLower(serviceID)
@@ -196,7 +197,7 @@ func (s *App) RemoveDependency(ctx context.Context, c Caller, p Principal, servi
 	if !oneOf(reason, DependencyRemovalReasons) {
 		return invalid("reason must be one of %s", strings.Join(DependencyRemovalReasons, ", "))
 	}
-	if !uuidPattern.MatchString(serviceID) || !uuidPattern.MatchString(relationshipID) {
+	if !uuidcheck.Valid(serviceID) || !uuidcheck.Valid(relationshipID) {
 		return ErrNotFound
 	}
 	serviceID = strings.ToLower(serviceID)
@@ -400,7 +401,7 @@ func (s *App) Impact(ctx context.Context, p Principal, in ImpactInput) (ImpactRe
 	if in.Depth == 0 {
 		in.Depth = relationships.MaxDepth
 	}
-	if !uuidPattern.MatchString(in.ID) {
+	if !uuidcheck.Valid(in.ID) {
 		return ImpactResult{}, ErrNotFound
 	}
 	start := relationships.Node{Type: in.Type, ID: strings.ToLower(in.ID)}

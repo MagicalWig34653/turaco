@@ -10,6 +10,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Target Sets (F9 G2). Reads need deployments.view, deployments.manage or deployments.execute, or being an approver
@@ -80,7 +81,7 @@ func (s *Service) ownerOf(ctx context.Context, c Caller, owner string) (string, 
 	if owner == "" || strings.EqualFold(owner, c.Actor.UserID) {
 		return c.Actor.UserID, nil
 	}
-	if !validUUID(owner) {
+	if !uuidcheck.Valid(owner) {
 		return "", invalid("ownerUserId must be a user id")
 	}
 	owner = strings.ToLower(owner)
@@ -256,7 +257,7 @@ func (s *Service) UpdateTargetSet(ctx context.Context, c Caller, p Principal, id
 	if expectedVersion == nil {
 		return TargetSet{}, invalid("expectedVersion is required")
 	}
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return TargetSet{}, ErrNotFound
 	}
 	next, err := s.validTargetSetInput(ctx, c, p, in)
@@ -306,7 +307,7 @@ func (s *Service) ArchiveTargetSet(ctx context.Context, c Caller, p Principal, i
 	if expectedVersion == nil {
 		return TargetSet{}, invalid("expectedVersion is required")
 	}
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return TargetSet{}, ErrNotFound
 	}
 	var out TargetSet
@@ -359,7 +360,7 @@ const maxApproverSetPlans = 20
 // readTargetSet returns a Target Set the caller may read: with deployments read access, or as an approver of a plan
 // that binds it (approverOnly; definition and counts only).
 func (s *Service) readTargetSet(ctx context.Context, p Principal, id string) (t TargetSet, approverOnly bool, err error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return TargetSet{}, false, ErrNotFound
 	}
 	id = strings.ToLower(id)
@@ -460,7 +461,7 @@ func (s *Service) ExplainTargetSet(ctx context.Context, p Principal, id, deviceI
 	if err != nil {
 		return TargetExplanation{}, err
 	}
-	if !validUUID(deviceID) {
+	if !uuidcheck.Valid(deviceID) {
 		return TargetExplanation{}, ErrNotFound
 	}
 	return inSnapshot(ctx, s, func(ctx context.Context) (TargetExplanation, error) {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Access reads (F14 section 2.3): effective permissions of a User with grant paths, holders of a permission and
@@ -28,7 +29,7 @@ type EffectivePermissions struct {
 // separation-of-duties warnings. Warnings are computed over the union of global and Location-scoped holdings (F16
 // open question 13, conservative).
 func (s *Service) EffectivePermissionsOf(ctx context.Context, userID string) (EffectivePermissions, error) {
-	if !uuidPattern.MatchString(userID) {
+	if !uuidcheck.Valid(userID) {
 		return EffectivePermissions{}, ErrNotFound
 	}
 	if ok, err := s.subjects.UserExists(ctx, userID); err != nil {
@@ -92,7 +93,7 @@ func (s *Service) Holders(ctx context.Context, permission, locationID string, pa
 		if locationID == "" {
 			scopeCond = "(a.scope = 'global' OR a.scope = 'location')"
 		} else {
-			if !uuidPattern.MatchString(locationID) {
+			if !uuidcheck.Valid(locationID) {
 				return HolderPage{}, invalid("locationId must be a UUID")
 			}
 			covering, err := s.ancestorsOrSelf(ctx, strings.ToLower(locationID))
@@ -105,12 +106,12 @@ func (s *Service) Holders(ctx context.Context, permission, locationID string, pa
 			args = append(args, covering)
 			scopeCond = fmt.Sprintf("(a.scope = 'global' OR (a.scope = 'location' AND a.scope_location_id = ANY($%d::text[]::uuid[])))", len(args))
 		}
-	} else if locationID != "" && !uuidPattern.MatchString(locationID) {
+	} else if locationID != "" && !uuidcheck.Valid(locationID) {
 		return HolderPage{}, invalid("locationId must be a UUID")
 	}
 	cursor := ""
 	if page.Cursor != "" {
-		if !uuidPattern.MatchString(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return HolderPage{}, ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -188,7 +189,7 @@ type MemberList struct {
 
 // MembersOf returns the effective members of a role.
 func (s *Service) MembersOf(ctx context.Context, roleID string) (MemberList, error) {
-	if !uuidPattern.MatchString(roleID) {
+	if !uuidcheck.Valid(roleID) {
 		return MemberList{}, ErrNotFound
 	}
 	if _, err := loadRole(ctx, s.pool, "r.id = $1", roleID); err != nil {

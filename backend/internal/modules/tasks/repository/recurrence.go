@@ -11,6 +11,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/tasks/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Definitions stores Recurring Task Definitions and generates their tasks.
@@ -86,7 +87,7 @@ func recordDefinition(ctx context.Context, tx pgx.Tx, c application.Caller, acti
 }
 
 func (r *Definitions) Get(ctx context.Context, id string) (application.Definition, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Definition{}, application.ErrNotFound
 	}
 	d, err := scanDefinition(r.pool.QueryRow(ctx, `SELECT `+definitionColumns+` FROM platform.recurring_task_definitions WHERE id = $1::uuid`, id))
@@ -104,7 +105,7 @@ func (r *Definitions) List(ctx context.Context, p application.Page) (application
 	args := []any{p.Limit + 1}
 	cursor := ""
 	if p.Cursor != "" {
-		if !validUUID(p.Cursor) {
+		if !uuidcheck.Valid(p.Cursor) {
 			return application.Result[application.Definition]{}, application.ErrInvalidCursor
 		}
 		args = append(args, p.Cursor)
@@ -135,7 +136,7 @@ func (r *Definitions) List(ctx context.Context, p application.Page) (application
 }
 
 func (r *Definitions) Change(ctx context.Context, c application.Caller, id string, decide func(application.Definition) (application.DefinitionChange, error)) (application.Definition, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Definition{}, application.ErrNotFound
 	}
 	var out application.Definition
@@ -179,7 +180,7 @@ func (r *Definitions) Change(ctx context.Context, c application.Caller, id strin
 }
 
 func (r *Definitions) Delete(ctx context.Context, c application.Caller, id string, expected *int) error {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.ErrNotFound
 	}
 	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {

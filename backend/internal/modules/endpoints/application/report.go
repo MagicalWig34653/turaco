@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Rollout reporting (F9 G4). Everything is derived from the Deployment, ring runs, targets, transitions and findings;
@@ -183,7 +184,7 @@ func zeroCounts() map[string]int {
 }
 
 func (s *Service) reportDeployment(ctx context.Context, p Principal, id string) (Deployment, error) {
-	if !p.canViewDeployments() || !validUUID(id) {
+	if !p.canViewDeployments() || !uuidcheck.Valid(id) {
 		return Deployment{}, ErrNotFound
 	}
 	return s.store.GetDeployment(ctx, strings.ToLower(id))
@@ -296,7 +297,7 @@ func (s *Service) ListRollouts(ctx context.Context, p Principal, statuses []stri
 		}
 	}
 	page = page.Normalize()
-	if page.Cursor != "" && !validUUID(page.Cursor) {
+	if page.Cursor != "" && !uuidcheck.Valid(page.Cursor) {
 		return nil, "", ErrInvalidCursor
 	}
 	rows, err := s.store.Rollouts(ctx, statuses, page.Cursor, min(page.Limit, MaxRollouts)+1)

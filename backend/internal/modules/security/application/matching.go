@@ -14,6 +14,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // MatchResult counts one match run of an Advisory.
@@ -119,7 +120,7 @@ func MatchCaller(correlationID string) Caller {
 // task was closed. Runs of the same Advisory are serialized by its row lock. A run that finds the
 // criteria changed meanwhile runs again (at most three times; the periodic job catches the rest).
 func (s *Service) Match(ctx context.Context, c Caller, advisoryID string) (MatchResult, error) {
-	if !uuidPattern.MatchString(advisoryID) {
+	if !uuidcheck.Valid(advisoryID) {
 		return MatchResult{Skipped: true}, nil
 	}
 	advisoryID = strings.ToLower(advisoryID)
@@ -545,7 +546,7 @@ func (s *Service) HandleMatch(ctx context.Context, job jobs.Job) error {
 	var p struct {
 		AdvisoryID string `json:"advisoryId"`
 	}
-	if err := json.Unmarshal(job.Payload, &p); err != nil || !uuidPattern.MatchString(p.AdvisoryID) {
+	if err := json.Unmarshal(job.Payload, &p); err != nil || !uuidcheck.Valid(p.AdvisoryID) {
 		return jobs.Permanent(fmt.Errorf("invalid %s payload", MatchJobType))
 	}
 	_, err := s.Match(ctx, MatchCaller("job:"+job.ID), p.AdvisoryID)

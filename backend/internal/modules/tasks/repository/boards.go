@@ -10,6 +10,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/tasks/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var _ application.BoardStore = (*Repository)(nil)
@@ -121,7 +122,7 @@ func (r *Repository) CreateBoard(ctx context.Context, c application.Caller, n ap
 }
 
 func (r *Repository) GetBoard(ctx context.Context, id string) (application.Board, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Board{}, application.ErrBoardNotFound
 	}
 	b, err := scanBoard(r.pool.QueryRow(ctx, `SELECT `+boardColumns+` FROM tasks.boards WHERE id = $1::uuid`, id))
@@ -139,7 +140,7 @@ func (r *Repository) GetBoard(ctx context.Context, id string) (application.Board
 }
 
 func (r *Repository) ListBoards(ctx context.Context, afterID string, limit int) ([]application.Board, error) {
-	if afterID != "" && !validUUID(afterID) {
+	if afterID != "" && !uuidcheck.Valid(afterID) {
 		return nil, nil
 	}
 	rows, err := r.pool.Query(ctx, `
@@ -165,7 +166,7 @@ func (r *Repository) ListBoards(ctx context.Context, afterID string, limit int) 
 }
 
 func (r *Repository) ChangeBoard(ctx context.Context, c application.Caller, id string, decide func(cur application.Board) (application.BoardChange, error)) (application.Board, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Board{}, application.ErrBoardNotFound
 	}
 	var out application.Board
@@ -248,7 +249,7 @@ func (r *Repository) ChangeBoard(ctx context.Context, c application.Caller, id s
 }
 
 func (r *Repository) SetArchived(ctx context.Context, c application.Caller, id string, expected int, archived bool) (application.Board, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Board{}, application.ErrBoardNotFound
 	}
 	action, setSQL := "tasks.board.restored", "archived_at = NULL"
@@ -286,7 +287,7 @@ func (r *Repository) SetArchived(ctx context.Context, c application.Caller, id s
 func (r *Repository) BoardsOfViews(ctx context.Context, viewIDs []string) (map[string]string, error) {
 	valid := make([]string, 0, len(viewIDs))
 	for _, id := range viewIDs {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -357,7 +358,7 @@ func (t *rankTx) ClearPlacement(ctx context.Context, taskID string) error {
 
 // WithRankLock runs fn inside a transaction that holds the Board's advisory rank lock.
 func (r *Repository) WithRankLock(ctx context.Context, boardID string, fn func(tx application.RankTx) error) error {
-	if !validUUID(boardID) {
+	if !uuidcheck.Valid(boardID) {
 		return application.ErrBoardNotFound
 	}
 	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {

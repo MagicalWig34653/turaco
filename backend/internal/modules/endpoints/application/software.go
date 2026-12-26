@@ -14,6 +14,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Software approvals (F9 G1, docs/product/f9-software-lifecycle-design.md). Audit actions:
@@ -215,7 +216,7 @@ func (s *Service) changeProduct(ctx context.Context, c Caller, p Principal, id s
 	if expectedVersion == nil {
 		return SoftwareProduct{}, invalid("expectedVersion is required")
 	}
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return SoftwareProduct{}, ErrNotFound
 	}
 	var out SoftwareProduct
@@ -299,7 +300,7 @@ func (s *Service) RegisterVersion(ctx context.Context, c Caller, p Principal, in
 }
 
 func validateNewVersion(in NewSoftwareVersion) (SoftwareVersion, error) {
-	if !validUUID(in.ProductID) {
+	if !uuidcheck.Valid(in.ProductID) {
 		return SoftwareVersion{}, ErrNotFound
 	}
 	ver, ok := cleanSoftwareLine(in.ProductVersion, 100)
@@ -360,7 +361,7 @@ func (s *Service) versionPreamble(c Caller, allowed bool, id string, expectedVer
 	if expectedVersion == nil {
 		return invalid("expectedVersion is required")
 	}
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return ErrNotFound
 	}
 	return nil
@@ -523,7 +524,7 @@ func (s *Service) ListSoftwareVersions(ctx context.Context, p Principal, f Softw
 	if f.Status != "" && !slices.Contains(VersionStatuses, f.Status) {
 		return SoftwareVersionResult{}, invalid("status must be one of %s", strings.Join(VersionStatuses, ", "))
 	}
-	if f.ProductID != "" && !validUUID(f.ProductID) {
+	if f.ProductID != "" && !uuidcheck.Valid(f.ProductID) {
 		return SoftwareVersionResult{Items: []SoftwareVersion{}}, nil
 	}
 	f.Page = f.Page.Normalize()
@@ -553,7 +554,7 @@ func (s *Service) GetSoftwareVersion(ctx context.Context, p Principal, id string
 	if !p.canViewSoftware() {
 		return SoftwareVersionDetail{}, ErrForbidden
 	}
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return SoftwareVersionDetail{}, ErrNotFound
 	}
 	v, err := s.store.GetSoftwareVersion(ctx, strings.ToLower(id))
@@ -579,7 +580,7 @@ func (s *Service) ListSoftwarePackages(ctx context.Context, p Principal, f Softw
 	if f.Status != "" && !slices.Contains(PackageStatuses, f.Status) {
 		return SoftwarePackageResult{}, invalid("status must be one of %s", strings.Join(PackageStatuses, ", "))
 	}
-	if f.VersionID != "" && !validUUID(f.VersionID) {
+	if f.VersionID != "" && !uuidcheck.Valid(f.VersionID) {
 		return SoftwarePackageResult{Items: []SoftwarePackage{}}, nil
 	}
 	f.Page = f.Page.Normalize()

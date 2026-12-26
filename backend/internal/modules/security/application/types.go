@@ -15,6 +15,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/notifications"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 )
 
 // Advisory statuses (docs/domain/state-machines.md#security-advisory--finding).
@@ -151,16 +152,13 @@ const (
 	MaxRules    = 20
 	// MaxRiskAcceptanceMonths is the longest risk acceptance before a review.
 	MaxRiskAcceptanceMonths = 12
-
-	DefaultLimit = 50
-	MaxLimit     = 200
-	maxTitle     = 300
-	maxSummary   = 4000
-	maxURL       = 2000
-	maxExternal  = 200
-	maxProduct   = 200
-	maxVersion   = 100
-	maxQuery     = 100
+	maxTitle                = 300
+	maxSummary              = 4000
+	maxURL                  = 2000
+	maxExternal             = 200
+	maxProduct              = 200
+	maxVersion              = 100
+	maxQuery                = 100
 )
 
 // Advisory is a Security Advisory.
@@ -317,20 +315,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is keyset pagination over the UUIDv7 primary key.
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page; NextCursor is empty on the last page.
 type Result[T any] struct {

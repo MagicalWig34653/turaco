@@ -18,6 +18,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Service implements Saved Views, Shares, Pins and Pin Rules.
@@ -53,7 +54,7 @@ func (c Caller) corr() string {
 }
 
 func (s *Service) viewerOf(ctx context.Context, c Caller) (viewer, error) {
-	if !isUUID(c.UserID) {
+	if !uuidcheck.Valid(c.UserID) {
 		return viewer{}, ErrForbidden
 	}
 	teams, err := s.dir.CurrentTeamIDs(ctx, c.UserID)
@@ -116,7 +117,7 @@ func (s *Service) access(ctx context.Context, c Caller, v View, level string) (s
 
 // loadAccessible loads a View and resolves the caller's access.
 func (s *Service) loadAccessible(ctx context.Context, c Caller, id string) (View, string, viewer, error) {
-	if !isUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return View{}, "", viewer{}, ErrNotFound
 	}
 	vw, err := s.viewerOf(ctx, c)
@@ -211,7 +212,7 @@ type CreateInput struct {
 
 // Create stores a new private View owned by the caller.
 func (s *Service) Create(ctx context.Context, c Caller, in CreateInput) (ViewInfo, error) {
-	if !isUUID(c.UserID) {
+	if !uuidcheck.Valid(c.UserID) {
 		return ViewInfo{}, ErrForbidden
 	}
 	res, ok := s.res.byKey[in.Resource]
@@ -327,7 +328,7 @@ func (s *Service) List(ctx context.Context, c Caller, in ListInput) (ListOutput,
 			return ListOutput{}, invalid("Unknown resource.")
 		}
 	}
-	if in.Cursor != "" && !isUUID(in.Cursor) {
+	if in.Cursor != "" && !uuidcheck.Valid(in.Cursor) {
 		return ListOutput{}, invalid("The cursor is invalid.")
 	}
 	limit := in.Limit
@@ -773,7 +774,7 @@ func (s *Service) SetShares(ctx context.Context, c Caller, id string, expected i
 				return ViewInfo{}, invalid("An everyone share has no subject and the level use.")
 			}
 		case SubjectUser, SubjectTeam, SubjectRole:
-			if !isUUID(sh.SubjectID) {
+			if !uuidcheck.Valid(sh.SubjectID) {
 				return ViewInfo{}, invalid("A share subject must be an id.")
 			}
 			k.id = strings.ToLower(sh.SubjectID)

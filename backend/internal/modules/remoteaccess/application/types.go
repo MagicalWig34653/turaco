@@ -15,6 +15,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/integrations/remoteaccess"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/notifications"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 )
 
 // Session statuses (docs/domain/state-machines.md#remote-access-session).
@@ -124,11 +125,9 @@ const (
 	maxRecordDuration = 7 * 24 * time.Hour
 	clockSkew         = 5 * time.Minute
 	maxOperator       = 100
-
-	DefaultLimit = 50
-	MaxLimit     = 200
-	maxNote      = 500
-	maxBatch     = 200
+	MaxLimit          = paging.MaxLimit
+	maxNote           = 500
+	maxBatch          = 200
 )
 
 // Session is a Remote Access Session. Turaco-authorized facts, consent and provider-observed facts are separate.
@@ -325,20 +324,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is keyset pagination over the UUIDv7 primary key.
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page; NextCursor is empty on the last page.
 type Result[T any] struct {

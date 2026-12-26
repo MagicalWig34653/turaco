@@ -12,7 +12,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/planning/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores Initiatives, their transitions and Milestones.
@@ -28,23 +30,6 @@ func (r *Repository) InTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 
 // Q reads relationships outside a transaction.
 func (r *Repository) Q() relationships.Querier { return r.pool }
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, ch := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if ch != '-' {
-				return false
-			}
-		case !(ch >= '0' && ch <= '9' || ch >= 'a' && ch <= 'f' || ch >= 'A' && ch <= 'F'):
-			return false
-		}
-	}
-	return true
-}
 
 const cols = `id::text, reference, title, goal, owner_user_id::text, status, status_reason, target_date, approval_id::text,
 	proposed_by::text, editors::text[], created_by::text, approved_at, activated_at, closed_at, version, created_at, updated_at`
@@ -75,7 +60,7 @@ func (r *Repository) InsertTx(ctx context.Context, tx pgx.Tx, i application.Init
 }
 
 func (r *Repository) LockTx(ctx context.Context, tx pgx.Tx, id string) (application.Initiative, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Initiative{}, application.ErrNotFound
 	}
 	i, err := scan(tx.QueryRow(ctx, `SELECT `+cols+` FROM planning.initiatives WHERE id = $1::uuid FOR UPDATE`, id))
@@ -123,7 +108,7 @@ func (r *Repository) AddEditorTx(ctx context.Context, tx pgx.Tx, initiativeID, a
 }
 
 func (r *Repository) Get(ctx context.Context, id string) (application.Initiative, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Initiative{}, application.ErrNotFound
 	}
 	i, err := scan(r.pool.QueryRow(ctx, `SELECT `+cols+` FROM planning.initiatives WHERE id = $1::uuid`, id))
@@ -140,7 +125,7 @@ func (r *Repository) Get(ctx context.Context, id string) (application.Initiative
 func (r *Repository) ByIDs(ctx context.Context, ids []string) ([]application.Initiative, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, strings.ToLower(id))
 		}
 	}
@@ -164,7 +149,7 @@ func (r *Repository) ByIDs(ctx context.Context, ids []string) ([]application.Ini
 }
 
 func likePattern(q string) string {
-	q = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
+	q = database.EscapeLike(q)
 	return "%" + q + "%"
 }
 
@@ -196,7 +181,7 @@ func (r *Repository) List(ctx context.Context, f application.Filter) (applicatio
 	}
 	page := f.Page.Normalize()
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result[application.Initiative]{}, application.ErrInvalidCursor
 		}
 		add("id < $%d::uuid", page.Cursor)
@@ -245,13 +230,13 @@ func (r *Repository) InsertTransitionTx(ctx context.Context, tx pgx.Tx, t applic
 
 func (r *Repository) Transitions(ctx context.Context, initiativeID string, page application.Page) (application.Result[application.Transition], error) {
 	page = page.Normalize()
-	if !validUUID(initiativeID) {
+	if !uuidcheck.Valid(initiativeID) {
 		return application.Result[application.Transition]{Items: []application.Transition{}}, nil
 	}
 	args := []any{initiativeID}
 	cond := ""
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result[application.Transition]{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -324,7 +309,7 @@ func (r *Repository) InsertMilestoneTx(ctx context.Context, tx pgx.Tx, m applica
 }
 
 func (r *Repository) LockMilestoneTx(ctx context.Context, tx pgx.Tx, initiativeID, id string) (application.Milestone, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Milestone{}, application.ErrNotFound
 	}
 	m, err := scanMilestone(tx.QueryRow(ctx, `SELECT `+milestoneCols+` FROM planning.milestones WHERE id = $1::uuid AND initiative_id = $2::uuid FOR UPDATE`, id, initiativeID))
@@ -360,7 +345,7 @@ func (r *Repository) LiveMilestonesTx(ctx context.Context, tx pgx.Tx, initiative
 }
 
 func (r *Repository) Milestones(ctx context.Context, initiativeID string) ([]application.Milestone, error) {
-	if !validUUID(initiativeID) {
+	if !uuidcheck.Valid(initiativeID) {
 		return []application.Milestone{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT `+milestoneCols+` FROM planning.milestones

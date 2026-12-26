@@ -10,6 +10,7 @@ import (
 	changespublic "github.com/MagicalWig34653/turaco/backend/internal/modules/changes/public"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Ticket-to-Change links use the platform relationship graph ("ticket RELATES_TO change"); the Service Desk owns
@@ -75,7 +76,7 @@ func (s *Service) LinkChange(ctx context.Context, c Caller, p Principal, ticketI
 		return ChangeLink{}, errNoChanges
 	}
 	changeID = lower(changeID)
-	if !uuidPattern.MatchString(changeID) {
+	if !uuidcheck.Valid(changeID) {
 		return ChangeLink{}, invalid("changeId must be a change id")
 	}
 	found, err := s.changes.Lookup(ctx, []string{changeID}, changespublic.ReadScope{IncludeDetails: true})
@@ -140,7 +141,7 @@ func (s *Service) UnlinkChange(ctx context.Context, c Caller, p Principal, ticke
 		return errNoChanges
 	}
 	changeID = lower(changeID)
-	if !uuidPattern.MatchString(changeID) {
+	if !uuidcheck.Valid(changeID) {
 		return ErrNotFound
 	}
 	m, err := s.memberships(ctx, p.UserID)
@@ -215,7 +216,7 @@ func (s *Service) TicketsOfChange(ctx context.Context, p Principal, changeID str
 		return []TicketLink{}, nil
 	}
 	changeID = lower(changeID)
-	if !uuidPattern.MatchString(changeID) {
+	if !uuidcheck.Valid(changeID) {
 		return nil, ErrNotFound
 	}
 	found, err := s.changes.Lookup(ctx, []string{changeID}, changespublic.ReadScope{IncludeDetails: true})

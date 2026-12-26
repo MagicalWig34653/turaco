@@ -3,6 +3,8 @@ package application
 import (
 	"context"
 	"sort"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // History (F6 slice 4) is derived from the interval and change tables the ingestion already keeps; nothing is
@@ -16,7 +18,7 @@ func (s *Service) ArtifactHistory(ctx context.Context, p Principal, artifactID s
 	if !p.canViewManagement() {
 		return ArtifactHistory{}, ErrForbidden
 	}
-	if !validUUID(artifactID) {
+	if !uuidcheck.Valid(artifactID) {
 		return ArtifactHistory{}, ErrNotFound
 	}
 	page = page.Normalize()
@@ -58,7 +60,7 @@ func (s *Service) DeviceHistory(ctx context.Context, p Principal, deviceID strin
 	if !p.canViewManagement() || !p.canView() {
 		return DeviceHistory{}, ErrForbidden
 	}
-	if !validUUID(deviceID) {
+	if !uuidcheck.Valid(deviceID) {
 		return DeviceHistory{}, ErrNotFound
 	}
 	page = page.Normalize()

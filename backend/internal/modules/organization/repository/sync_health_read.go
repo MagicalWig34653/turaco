@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+
 	orgpublic "github.com/MagicalWig34653/turaco/backend/internal/modules/organization/public"
 )
 

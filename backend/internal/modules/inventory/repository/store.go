@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/inventory/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores warehouses, the ledger, balances and reservations.
@@ -55,7 +56,7 @@ func (r *Repository) InsertWarehouseTx(ctx context.Context, tx pgx.Tx, name stri
 }
 
 func (r *Repository) LockWarehouseTx(ctx context.Context, tx pgx.Tx, id string) (application.Warehouse, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Warehouse{}, application.ErrNotFound
 	}
 	w, err := scanWarehouse(tx.QueryRow(ctx, `SELECT `+warehouseCols+` FROM inventory.warehouses WHERE id = $1::uuid FOR UPDATE`, id))
@@ -82,7 +83,7 @@ func (r *Repository) UpdateWarehouseTx(ctx context.Context, tx pgx.Tx, w applica
 }
 
 func (r *Repository) GetWarehouse(ctx context.Context, id string) (application.Warehouse, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Warehouse{}, application.ErrNotFound
 	}
 	w, err := scanWarehouse(r.pool.QueryRow(ctx, `SELECT `+warehouseCols+` FROM inventory.warehouses WHERE id = $1::uuid`, id))
@@ -125,7 +126,7 @@ func (r *Repository) InsertLocationTx(ctx context.Context, tx pgx.Tx, warehouseI
 }
 
 func (r *Repository) LockLocationTx(ctx context.Context, tx pgx.Tx, id string) (application.StorageLocation, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.StorageLocation{}, application.ErrNotFound
 	}
 	l, err := scanLocation(tx.QueryRow(ctx, `SELECT `+locationCols+` FROM inventory.storage_locations WHERE id = $1::uuid FOR UPDATE`, id))
@@ -152,7 +153,7 @@ func (r *Repository) UpdateLocationTx(ctx context.Context, tx pgx.Tx, l applicat
 }
 
 func (r *Repository) GetLocation(ctx context.Context, id string) (application.StorageLocation, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.StorageLocation{}, application.ErrNotFound
 	}
 	l, err := scanLocation(r.pool.QueryRow(ctx, `SELECT `+locationCols+` FROM inventory.storage_locations WHERE id = $1::uuid`, id))
@@ -168,7 +169,7 @@ func (r *Repository) GetLocation(ctx context.Context, id string) (application.St
 func (r *Repository) LocationLabels(ctx context.Context, ids []string) (map[string]string, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -196,7 +197,7 @@ func (r *Repository) LocationLabels(ctx context.Context, ids []string) (map[stri
 func (r *Repository) ActiveLocationsTx(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -222,7 +223,7 @@ func (r *Repository) ActiveLocationsTx(ctx context.Context, tx pgx.Tx, ids []str
 }
 
 func (r *Repository) ListLocations(ctx context.Context, warehouseID string, includeInactive bool, page application.Page) (application.Result[application.StorageLocation], error) {
-	if !validUUID(warehouseID) {
+	if !uuidcheck.Valid(warehouseID) {
 		return application.Result[application.StorageLocation]{Items: []application.StorageLocation{}}, nil
 	}
 	conds := []string{"warehouse_id = $1::uuid"}
@@ -245,7 +246,7 @@ func listPageOrdered[T any](ctx context.Context, r *Repository, table, columns, 
 	page = page.Normalize()
 	conds = append([]string(nil), conds...)
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result[T]{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -286,21 +287,4 @@ func listPageOrdered[T any](ctx context.Context, r *Repository, table, columns, 
 		res.NextCursor = id(res.Items[page.Limit-1])
 	}
 	return res, nil
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
 }

@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	changespublic "github.com/MagicalWig34653/turaco/backend/internal/modules/changes/public"
 	taskspublic "github.com/MagicalWig34653/turaco/backend/internal/modules/tasks/public"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
-	"github.com/jackc/pgx/v5"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Security owns the Advisory to Change relationship. It does not change the Change.
@@ -70,7 +72,7 @@ func contextType(kind string) (string, error) {
 }
 
 func (s *Service) checkObject(ctx context.Context, kind, id string) (string, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return "", ErrNotFound
 	}
 	switch kind {
@@ -101,7 +103,7 @@ func (s *Service) CreateRemediationTask(ctx context.Context, c Caller, p Princip
 	if err != nil {
 		return "", err
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return "", ErrNotFound
 	}
 	if due == nil || due.Before(s.now()) || due.After(s.now().AddDate(1, 0, 0)) {
@@ -116,7 +118,7 @@ func (s *Service) CreateRemediationTask(ctx context.Context, c Caller, p Princip
 	if user == nil && team == nil {
 		return "", invalid("assignee is required")
 	}
-	if user != nil && !uuidPattern.MatchString(*user) || team != nil && !uuidPattern.MatchString(*team) {
+	if user != nil && !uuidcheck.Valid(*user) || team != nil && !uuidcheck.Valid(*team) {
 		return "", invalid("invalid assignee")
 	}
 	var findingAdvisoryID string
@@ -267,7 +269,7 @@ func (s *Service) LinkChange(ctx context.Context, c Caller, p Principal, id, cha
 	if err != nil {
 		return ChangeLink{}, err
 	}
-	if !uuidPattern.MatchString(id) || !uuidPattern.MatchString(changeID) {
+	if !uuidcheck.Valid(id) || !uuidcheck.Valid(changeID) {
 		return ChangeLink{}, ErrNotFound
 	}
 	found, err := s.changes.Lookup(ctx, []string{changeID}, changespublic.ReadScope{IncludeDetails: true})
@@ -326,7 +328,7 @@ func (s *Service) UnlinkChange(ctx context.Context, c Caller, p Principal, id, c
 	if err != nil {
 		return err
 	}
-	if !uuidPattern.MatchString(id) || !uuidPattern.MatchString(changeID) {
+	if !uuidcheck.Valid(id) || !uuidcheck.Valid(changeID) {
 		return ErrNotFound
 	}
 	return s.store.InTx(ctx, func(tx pgx.Tx) error {

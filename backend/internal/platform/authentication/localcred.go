@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Local credentials belong to the emergency (break-glass) account only: an
@@ -74,7 +75,7 @@ type credentialAudit struct {
 // createLocalCredential stores a new, disabled credential for userID and
 // audits auth.emergency_account.created. hash comes from HashPassword.
 func createLocalCredential(ctx context.Context, tx pgx.Tx, userID, loginName, hash string, a credentialAudit) error {
-	if !uuidPattern.MatchString(userID) {
+	if !uuidcheck.Valid(userID) {
 		return errors.New("create local credential: user id must be a UUID")
 	}
 	if !ValidLoginName(loginName) {

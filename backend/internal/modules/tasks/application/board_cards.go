@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/views"
 )
 
@@ -159,7 +160,7 @@ func (b *Boards) members(ctx context.Context, q boardQuery, ids []string) (map[s
 		return out, nil
 	}
 	for _, id := range ids {
-		if !isUUID(id) {
+		if !uuidcheck.Valid(id) {
 			return out, nil
 		}
 	}
@@ -227,7 +228,7 @@ func (b *Boards) Move(ctx context.Context, c Caller, vc views.Caller, p Principa
 	if in.ExpectedVersion == nil {
 		return MoveResult{}, invalid("expectedVersion is required to move a card")
 	}
-	if !isUUID(in.TaskID) || !isUUID(in.ColumnID) || (in.AfterTaskID != "" && !isUUID(in.AfterTaskID)) {
+	if !uuidcheck.Valid(in.TaskID) || !uuidcheck.Valid(in.ColumnID) || (in.AfterTaskID != "" && !uuidcheck.Valid(in.AfterTaskID)) {
 		return MoveResult{}, invalid("taskId and columnId must be ids")
 	}
 	if in.AfterTaskID != "" && in.AtTop {
@@ -323,7 +324,7 @@ type PlaceInput struct {
 // Place orders a card within a column of the same status (PUT /ranks). It needs Board edit access, re-checked under
 // the Board's rank lock, and writes only presentation data; the task is not changed.
 func (b *Boards) Place(ctx context.Context, vc views.Caller, p Principal, boardID string, in PlaceInput) (string, error) {
-	if !isUUID(in.TaskID) || !isUUID(in.ColumnID) || (in.AfterTaskID != "" && !isUUID(in.AfterTaskID)) {
+	if !uuidcheck.Valid(in.TaskID) || !uuidcheck.Valid(in.ColumnID) || (in.AfterTaskID != "" && !uuidcheck.Valid(in.AfterTaskID)) {
 		return "", invalid("taskId and columnId must be ids")
 	}
 	if (in.AfterTaskID == "") == !in.AtTop {

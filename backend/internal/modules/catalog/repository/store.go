@@ -14,6 +14,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/catalog/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 type Repository struct{ pool *pgxpool.Pool }
@@ -81,23 +82,6 @@ func record(ctx context.Context, tx pgx.Tx, c application.Caller, action, id str
 	})
 }
 
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
-}
-
 func (r *Repository) Insert(ctx context.Context, c application.Caller, n application.NewItem) (application.Item, error) {
 	var out application.Item
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
@@ -117,7 +101,7 @@ func (r *Repository) Insert(ctx context.Context, c application.Caller, n applica
 }
 
 func (r *Repository) Get(ctx context.Context, id string) (application.Item, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Item{}, application.ErrNotFound
 	}
 	it, err := scan(r.pool.QueryRow(ctx, `SELECT `+columns+` FROM catalog.items WHERE id = $1::uuid`, id))
@@ -131,7 +115,7 @@ func (r *Repository) Get(ctx context.Context, id string) (application.Item, erro
 }
 
 func (r *Repository) Change(ctx context.Context, c application.Caller, id string, decide func(application.Item) (application.Change, error)) (application.Item, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Item{}, application.ErrNotFound
 	}
 	var out application.Item
@@ -180,7 +164,7 @@ func (r *Repository) List(ctx context.Context, q application.ListQuery) (applica
 		conds = append(conds, "NOT active")
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)

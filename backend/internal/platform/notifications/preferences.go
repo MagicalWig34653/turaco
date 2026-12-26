@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // ChannelEmail is the only channel with preferences in F2.
@@ -31,7 +33,7 @@ func (s *Service) Preferences(ctx context.Context, userID string) ([]Preference,
 	for _, c := range s.categories.TeamsCardCategories() {
 		out = append(out, Preference{Category: c, Channel: ChannelTeamsPersonal, Enabled: true})
 	}
-	if validUUID(userID) {
+	if uuidcheck.Valid(userID) {
 		rows, err := s.pool.Query(ctx, `
 			SELECT category, channel, enabled FROM platform.notification_preferences
 			WHERE user_id = $1::uuid`, userID)
@@ -81,7 +83,7 @@ func (s *Service) SetTeamsPreference(ctx context.Context, userID, category strin
 }
 
 func (s *Service) setPreference(ctx context.Context, userID, category, channel string, enabled bool) error {
-	if !validUUID(userID) {
+	if !uuidcheck.Valid(userID) {
 		return errors.New("notifications: user id is required")
 	}
 	if !s.categories.Valid(category) {

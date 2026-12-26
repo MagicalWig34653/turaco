@@ -15,7 +15,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/endpoints/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores devices, software and findings.
@@ -478,7 +480,7 @@ func (r *Repository) GetDevice(ctx context.Context, id string) (application.Devi
 }
 
 func prefixPattern(q string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q) + "%"
+	return database.EscapeLike(q) + "%"
 }
 
 func (r *Repository) ListDevices(ctx context.Context, f application.DeviceFilter) (application.DeviceResult, error) {
@@ -523,7 +525,7 @@ func (r *Repository) ListDevices(ctx context.Context, f application.DeviceFilter
 		conds = append(conds, fmt.Sprintf(`(lower(name) LIKE $%[1]d OR lower(serial_number) LIKE $%[1]d)`, len(args)))
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.DeviceResult{}, application.ErrInvalidCursor
 		}
 		add("id > $%d::uuid", page.Cursor)
@@ -615,7 +617,7 @@ func (r *Repository) ListFindings(ctx context.Context, f application.FindingFilt
 		add("f.device_id = $%d::uuid", f.DeviceID)
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.FindingResult{}, application.ErrInvalidCursor
 		}
 		add("f.id > $%d::uuid", page.Cursor)
@@ -648,21 +650,4 @@ func (r *Repository) ListFindings(ctx context.Context, f application.FindingFilt
 		res.NextCursor = res.Items[page.Limit-1].ID
 	}
 	return res, nil
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
 }

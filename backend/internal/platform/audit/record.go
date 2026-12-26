@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Actor identifies who performed an audited action. Exactly one of UserID
@@ -101,7 +103,7 @@ func Record(ctx context.Context, tx pgx.Tx, e Change) error {
 	if e.ProposalID != "" && e.Via == "" {
 		return errors.New("audit: a proposal id needs via")
 	}
-	if e.ProposalID != "" && !uuidPattern.MatchString(e.ProposalID) {
+	if e.ProposalID != "" && !uuidcheck.Valid(e.ProposalID) {
 		return errors.New("audit: proposal id must be a UUID")
 	}
 	meta := map[string]any{}

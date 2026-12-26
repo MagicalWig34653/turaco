@@ -153,12 +153,7 @@ func tsPtr(t *time.Time) *string {
 }
 
 func parsePage(w http.ResponseWriter, r *http.Request) (application.Page, bool) {
-	limit, err := httpx.ParseLimit(r)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "infrastructure.invalid_limit", "The limit must be a positive integer.")
-		return application.Page{}, false
-	}
-	return application.Page{Limit: limit, Cursor: r.URL.Query().Get("cursor")}.Normalize(), true
+	return httpx.ParsePage(w, r, "infrastructure.invalid_limit")
 }
 
 func flag(r *http.Request, name string) bool { return r.URL.Query().Get(name) == "true" }

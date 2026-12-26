@@ -17,6 +17,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // ---- conversation housekeeping ----
@@ -27,7 +28,7 @@ func (s *Service) Consent(ctx context.Context, c Caller, conversationID string, 
 	if _, err := s.gate(ctx, c); err != nil {
 		return err
 	}
-	if !slices.Contains(s.reg.TargetTypes(), ref.Type) || !uuidRE.MatchString(ref.ID) {
+	if !slices.Contains(s.reg.TargetTypes(), ref.Type) || !uuidcheck.Valid(ref.ID) {
 		return invalid("resourceType must be a known type and resourceId a UUID")
 	}
 	se, err := s.loadSession(ctx, c, conversationID)
@@ -74,7 +75,7 @@ func (s *Service) EndConversation(ctx context.Context, c Caller, conversationID 
 	if !s.cfg.Enabled {
 		return ErrDisabled
 	}
-	if c.UserID == "" || c.TenantID == "" || !uuidRE.MatchString(c.SessionID) || !c.Has(PermUse) {
+	if c.UserID == "" || c.TenantID == "" || !uuidcheck.Valid(c.SessionID) || !c.Has(PermUse) {
 		return ErrForbidden
 	}
 	se, err := s.loadSession(ctx, c, conversationID)
@@ -329,7 +330,7 @@ func (s *Service) UpdateProvider(ctx context.Context, c Caller, id string, expec
 	if expected == nil {
 		return ProviderRecord{}, invalid("expectedVersion is required")
 	}
-	if !uuidRE.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return ProviderRecord{}, ErrNotFound
 	}
 	rec, err := in.record()
@@ -401,7 +402,7 @@ func (s *Service) TestProvider(ctx context.Context, c Caller, id string) (Provid
 	if !s.cfg.Enabled {
 		return ProviderTest{}, ErrDisabled // no provider call while the startup gate is off
 	}
-	if !uuidRE.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return ProviderTest{}, ErrNotFound
 	}
 	rec, err := s.store.GetProvider(ctx, id)

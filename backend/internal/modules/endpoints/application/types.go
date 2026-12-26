@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 )
 
 // Normalized value sets of Device attributes.
@@ -64,8 +65,8 @@ var ManagementStateFilters = []string{"failed", "conflict", "pending"}
 const (
 	// MaxCheckinDays bounds the lastCheckinOlderThanDays filter.
 	MaxCheckinDays = 3650
-	DefaultLimit   = 50
-	MaxLimit       = 200
+	DefaultLimit   = paging.DefaultLimit
+	MaxLimit       = paging.MaxLimit
 	// BatchSize is the number of devices ingested per transaction.
 	BatchSize = 100
 	// MaxSoftwarePerDevice bounds the installations kept per device.
@@ -226,20 +227,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is keyset pagination over the UUIDv7 primary key (ascending).
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // DeviceFilter selects devices; all fields are optional.
 type DeviceFilter struct {

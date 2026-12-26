@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Reference is a typed link from an answer to another record, promoted out of
@@ -299,7 +300,7 @@ func normalizeAnswer(f Field, raw any) (any, string) {
 		return nil, CodeChoice
 	case FieldUser, FieldProduct, FieldLocation, FieldAsset:
 		s, ok := raw.(string)
-		if !ok || !uuidRegexp.MatchString(s) {
+		if !ok || !uuidcheck.Valid(s) {
 			return nil, CodeType
 		}
 		return strings.ToLower(s), ""

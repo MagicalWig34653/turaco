@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 )
 
 const (
-	DefaultLimit = 50
-	MaxLimit     = 200
+	DefaultLimit = paging.DefaultLimit
+	MaxLimit     = paging.MaxLimit
 )
 
 // ErrNotFound is returned when a requested record does not exist.
@@ -20,21 +22,7 @@ var ErrInvalidCursor = errors.New("organization: invalid cursor")
 
 // Page is keyset pagination over the UUIDv7 primary key (ascending).
 // Cursor is the last ID of the previous page; empty means the first page.
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-// Normalize applies the default and maximum limit.
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page. NextCursor is empty on the last page.
 type Result[T any] struct {

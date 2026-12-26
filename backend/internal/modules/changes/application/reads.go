@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Operations a Change's status offers the caller (the UI shows them; every
@@ -103,7 +104,7 @@ func (s *Service) canRead(ctx context.Context, p Principal, c Change) (bool, err
 }
 
 func (s *Service) readable(ctx context.Context, p Principal, id string) (Change, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Change{}, ErrNotFound
 	}
 	c, err := s.store.Get(ctx, strings.ToLower(id))
@@ -137,7 +138,7 @@ func (s *Service) List(ctx context.Context, p Principal, f Filter) (Result[Chang
 		return Result[Change]{}, invalid("unknown kind")
 	}
 	for _, id := range []string{f.OwnerID, f.RequesterID} {
-		if id != "" && !uuidPattern.MatchString(id) {
+		if id != "" && !uuidcheck.Valid(id) {
 			return Result[Change]{}, invalid("ids must be UUIDs")
 		}
 	}
@@ -148,7 +149,7 @@ func (s *Service) List(ctx context.Context, p Principal, f Filter) (Result[Chang
 		if !oneOf(f.AffectedType, AffectedTargets) {
 			return Result[Change]{}, invalid("affectedType must be one of %s", strings.Join(AffectedTargets, ", "))
 		}
-		if !uuidPattern.MatchString(f.AffectedID) {
+		if !uuidcheck.Valid(f.AffectedID) {
 			return Result[Change]{}, invalid("ids must be UUIDs")
 		}
 		// Filtering by a resource type the caller cannot see would confirm links to hidden records.
