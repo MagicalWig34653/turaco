@@ -12,6 +12,9 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Filter is the versioned Filter AST (and the definition a Saved View stores).
@@ -304,17 +307,13 @@ func noValue(raw json.RawMessage, path string) error {
 	return nil
 }
 
-var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-
-func isUUID(s string) bool { return uuidRe.MatchString(s) }
-
 func decodeUUID(raw json.RawMessage, path string) (string, error) {
 	s, err := decodeString(raw, path)
 	if err != nil {
 		return "", err
 	}
 	s = strings.ToLower(s)
-	if !isUUID(s) {
+	if !uuidcheck.ValidLower(s) {
 		return "", invalid(path, "The value must be an identifier.")
 	}
 	return s, nil
@@ -328,7 +327,7 @@ func decodeUUIDs(raw json.RawMessage, path string) ([]string, error) {
 	out := make([]string, 0, len(in))
 	for _, s := range in {
 		s = strings.ToLower(s)
-		if !isUUID(s) {
+		if !uuidcheck.ValidLower(s) {
 			return nil, invalid(path, "The value must be a list of identifiers.")
 		}
 		out = append(out, s)
@@ -362,11 +361,6 @@ func (c *compiler) decodeEnums(f *Field, raw json.RawMessage, path string) ([]st
 		}
 	}
 	return in, nil
-}
-
-// likeEscape escapes the LIKE metacharacters of a user value.
-func likeEscape(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
 const escapeClause = ` ESCAPE '\'`
@@ -437,13 +431,13 @@ func (c *compiler) text(f *Field, col string, op Op, raw json.RawMessage, path s
 	case OpNotEquals:
 		return "(" + col + " IS NULL OR lower(" + col + ") <> lower(" + c.arg(v) + "))", nil
 	case OpContains:
-		return col + " ILIKE " + c.arg("%"+likeEscape(v)+"%") + escapeClause, nil
+		return col + " ILIKE " + c.arg("%"+database.EscapeLike(v)+"%") + escapeClause, nil
 	case OpNotContains:
-		return "(" + col + " IS NULL OR " + col + " NOT ILIKE " + c.arg("%"+likeEscape(v)+"%") + escapeClause + ")", nil
+		return "(" + col + " IS NULL OR " + col + " NOT ILIKE " + c.arg("%"+database.EscapeLike(v)+"%") + escapeClause + ")", nil
 	case OpStartsWith:
-		return col + " ILIKE " + c.arg(likeEscape(v)+"%") + escapeClause, nil
+		return col + " ILIKE " + c.arg(database.EscapeLike(v)+"%") + escapeClause, nil
 	case OpEndsWith:
-		return col + " ILIKE " + c.arg("%"+likeEscape(v)) + escapeClause, nil
+		return col + " ILIKE " + c.arg("%"+database.EscapeLike(v)) + escapeClause, nil
 	}
 	return "", invalid(path, "The operator is not supported for this field.")
 }
@@ -546,7 +540,7 @@ func (c *compiler) reference(col string, op Op, raw json.RawMessage, path string
 		if err := noValue(raw, path); err != nil {
 			return "", err
 		}
-		if !isUUID(c.subj.UserID) {
+		if !uuidcheck.ValidLower(c.subj.UserID) {
 			return "FALSE", nil
 		}
 		return col + " = " + c.arg(c.subj.UserID) + "::uuid", nil
@@ -556,7 +550,7 @@ func (c *compiler) reference(col string, op Op, raw json.RawMessage, path string
 		}
 		teams := make([]string, 0, len(c.subj.TeamIDs))
 		for _, t := range c.subj.TeamIDs {
-			if isUUID(t) {
+			if uuidcheck.ValidLower(t) {
 				teams = append(teams, t)
 			}
 		}
@@ -775,7 +769,7 @@ func (c *compiler) search(s string) (string, error) {
 		return "", tooShort("search")
 	}
 	var parts []string
-	pat := "%" + likeEscape(s) + "%"
+	pat := "%" + database.EscapeLike(s) + "%"
 	for _, key := range c.cat.order {
 		f := c.cat.fields[key]
 		// Only fields the caller may filter and that are marked searchable.

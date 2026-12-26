@@ -14,6 +14,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/changes/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/search"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores Changes, their transitions and their execution Task links.
@@ -29,23 +30,6 @@ func (r *Repository) InTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 
 // Q reads relationships outside a transaction.
 func (r *Repository) Q() relationships.Querier { return r.pool }
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, ch := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if ch != '-' {
-				return false
-			}
-		case !(ch >= '0' && ch <= '9' || ch >= 'a' && ch <= 'f' || ch >= 'A' && ch <= 'F'):
-			return false
-		}
-	}
-	return true
-}
 
 const cols = `id::text, reference, title, description, kind, risk, status, status_reason, requester_user_id::text, owner_user_id::text,
 	rollback_plan, emergency_justification, window_start, window_end, outcome_note, rollback_done, approval_id::text,
@@ -79,7 +63,7 @@ func (r *Repository) InsertTx(ctx context.Context, tx pgx.Tx, c application.Chan
 }
 
 func (r *Repository) LockTx(ctx context.Context, tx pgx.Tx, id string) (application.Change, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Change{}, application.ErrNotFound
 	}
 	c, err := scan(tx.QueryRow(ctx, `SELECT `+cols+` FROM changes.changes WHERE id = $1::uuid FOR UPDATE`, id))
@@ -110,7 +94,7 @@ func (r *Repository) UpdateTx(ctx context.Context, tx pgx.Tx, c application.Chan
 }
 
 func (r *Repository) GetTx(ctx context.Context, tx pgx.Tx, id string) (application.Change, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Change{}, application.ErrNotFound
 	}
 	c, err := scan(tx.QueryRow(ctx, `SELECT `+cols+` FROM changes.changes WHERE id = $1::uuid`, id))
@@ -124,7 +108,7 @@ func (r *Repository) GetTx(ctx context.Context, tx pgx.Tx, id string) (applicati
 }
 
 func (r *Repository) Get(ctx context.Context, id string) (application.Change, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Change{}, application.ErrNotFound
 	}
 	c, err := scan(r.pool.QueryRow(ctx, `SELECT `+cols+` FROM changes.changes WHERE id = $1::uuid`, id))
@@ -187,7 +171,7 @@ func (r *Repository) List(ctx context.Context, f application.Filter) (applicatio
 	}
 	page := f.Page.Normalize()
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result[application.Change]{}, application.ErrInvalidCursor
 		}
 		add("id < $%d::uuid", page.Cursor)
@@ -225,7 +209,7 @@ func (r *Repository) List(ctx context.Context, f application.Filter) (applicatio
 func (r *Repository) ByIDs(ctx context.Context, ids []string) ([]application.Change, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -286,13 +270,13 @@ func (r *Repository) InsertTransitionTx(ctx context.Context, tx pgx.Tx, t applic
 
 func (r *Repository) Transitions(ctx context.Context, changeID string, page application.Page) (application.Result[application.Transition], error) {
 	page = page.Normalize()
-	if !validUUID(changeID) {
+	if !uuidcheck.Valid(changeID) {
 		return application.Result[application.Transition]{Items: []application.Transition{}}, nil
 	}
 	args := []any{changeID}
 	cond := ""
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result[application.Transition]{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -357,7 +341,7 @@ func (r *Repository) TaskIDsTx(ctx context.Context, tx pgx.Tx, changeID string) 
 }
 
 func (r *Repository) TaskIDs(ctx context.Context, changeID string) ([]string, error) {
-	if !validUUID(changeID) {
+	if !uuidcheck.Valid(changeID) {
 		return []string{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT task_id::text FROM changes.change_tasks WHERE change_id = $1::uuid ORDER BY task_id`, changeID)

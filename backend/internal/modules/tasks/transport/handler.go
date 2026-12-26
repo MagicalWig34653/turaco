@@ -118,12 +118,7 @@ func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 
 func parsePage(w http.ResponseWriter, r *http.Request) (application.Page, bool) {
-	limit, err := httpx.ParseLimit(r)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "tasks.invalid_limit", "The limit must be a positive integer.")
-		return application.Page{}, false
-	}
-	return application.Page{Limit: limit, Cursor: r.URL.Query().Get("cursor")}.Normalize(), true
+	return httpx.ParsePage(w, r, "tasks.invalid_limit")
 }
 
 func parseBool(w http.ResponseWriter, r *http.Request, name string) (value, ok bool) {

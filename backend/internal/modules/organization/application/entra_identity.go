@@ -3,9 +3,10 @@ package application
 import (
 	"context"
 	"errors"
-	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Administrator linking of Microsoft Entra identities (ADR-0035 point 3c, F15 slice E-B). An Entra identity is an
@@ -84,8 +85,6 @@ func (e *EntraLinking) Configured() bool { return len(e.tenants) > 0 }
 // Tenants returns the accepted tenant ids.
 func (e *EntraLinking) Tenants() []string { return slices.Clone(e.tenants) }
 
-var entraGUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-
 const consumerTenantGUID = "9188040d-6c67-4c5b-b112-36a304b66dad"
 
 // Link links the Entra identity (tenant id + object id) to the User.
@@ -100,7 +99,7 @@ func (e *EntraLinking) Link(ctx context.Context, c Caller, userID string, versio
 		return EntraLinkResult{}, err
 	}
 	tenantID, objectID = strings.ToLower(strings.TrimSpace(tenantID)), strings.ToLower(strings.TrimSpace(objectID))
-	if !entraGUID.MatchString(tenantID) || !entraGUID.MatchString(objectID) {
+	if !uuidcheck.ValidLower(tenantID) || !uuidcheck.ValidLower(objectID) {
 		return EntraLinkResult{}, invalid("tenantId and objectId must be GUIDs")
 	}
 	if tenantID == consumerTenantGUID || !slices.Contains(e.tenants, tenantID) {

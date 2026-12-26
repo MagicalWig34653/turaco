@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/inventory/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 const receiptCols = `id::text, reference, order_id::text, supplier_id::text, delivery_note, received_by::text, created_at`
@@ -75,7 +76,7 @@ func (r *Repository) receiptLines(ctx context.Context, ids []string) (map[string
 }
 
 func (r *Repository) GetGoodsReceipt(ctx context.Context, id string) (application.GoodsReceipt, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.GoodsReceipt{}, application.ErrNotFound
 	}
 	g, err := scanReceipt(r.pool.QueryRow(ctx, `SELECT `+receiptCols+` FROM inventory.goods_receipts WHERE id = $1::uuid`, id))
@@ -97,7 +98,7 @@ func (r *Repository) ListGoodsReceipts(ctx context.Context, orderID string, page
 	var conds []string
 	var args []any
 	if orderID != "" {
-		if !validUUID(orderID) {
+		if !uuidcheck.Valid(orderID) {
 			return application.Result[application.GoodsReceipt]{Items: []application.GoodsReceipt{}}, nil
 		}
 		args = append(args, orderID)

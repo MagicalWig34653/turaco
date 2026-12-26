@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/infrastructure/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores buildings, rooms, racks, rack placements and virtual machines.
@@ -35,23 +37,6 @@ func pgErr(err error) (code, constraint string) {
 
 func isUnique(err error) bool { c, _ := pgErr(err); return c == "23505" }
 
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
-}
-
 // one runs a single-row query and maps no rows to ErrNotFound and a unique
 // violation to ErrConflict.
 func one[T any](row pgx.Row, scan func(pgx.Row) (T, error), what string) (T, error) {
@@ -69,7 +54,7 @@ func one[T any](row pgx.Row, scan func(pgx.Row) (T, error), what string) (T, err
 }
 
 func lockByID[T any](ctx context.Context, tx pgx.Tx, id, table, cols string, scan func(pgx.Row) (T, error)) (T, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		var zero T
 		return zero, application.ErrNotFound
 	}
@@ -77,7 +62,7 @@ func lockByID[T any](ctx context.Context, tx pgx.Tx, id, table, cols string, sca
 }
 
 func getByID[T any](ctx context.Context, r *Repository, id, table, cols string, scan func(pgx.Row) (T, error)) (T, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		var zero T
 		return zero, application.ErrNotFound
 	}
@@ -98,7 +83,7 @@ func listPage[T any](ctx context.Context, r *Repository, table, columns string, 
 	page = page.Normalize()
 	conds = append([]string(nil), conds...)
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result[T]{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -165,7 +150,7 @@ func (r *Repository) ListBuildings(ctx context.Context, siteLocationID string, i
 	var conds []string
 	var args []any
 	if siteLocationID != "" {
-		if !validUUID(siteLocationID) {
+		if !uuidcheck.Valid(siteLocationID) {
 			return application.Result[application.Building]{Items: []application.Building{}}, nil
 		}
 		args = append(args, siteLocationID)
@@ -210,7 +195,7 @@ func (r *Repository) GetRoom(ctx context.Context, id string) (application.Room, 
 }
 
 func (r *Repository) ListRooms(ctx context.Context, buildingID string, includeArchived bool, page application.Page) (application.Result[application.Room], error) {
-	if !validUUID(buildingID) {
+	if !uuidcheck.Valid(buildingID) {
 		return application.Result[application.Room]{Items: []application.Room{}}, nil
 	}
 	conds := []string{"building_id = $1::uuid"}
@@ -253,7 +238,7 @@ func (r *Repository) GetRack(ctx context.Context, id string) (application.Rack, 
 }
 
 func (r *Repository) ListRacks(ctx context.Context, roomID string, includeArchived bool, page application.Page) (application.Result[application.Rack], error) {
-	if !validUUID(roomID) {
+	if !uuidcheck.Valid(roomID) {
 		return application.Result[application.Rack]{Items: []application.Rack{}}, nil
 	}
 	conds := []string{"room_id = $1::uuid"}
@@ -331,7 +316,7 @@ func (r *Repository) GetPlacement(ctx context.Context, id string) (application.P
 // ActivePlacements returns the active placements of a rack ordered by unit
 // (bounded by the 60 units of a rack and two faces).
 func (r *Repository) ActivePlacements(ctx context.Context, rackID string) ([]application.Placement, error) {
-	if !validUUID(rackID) {
+	if !uuidcheck.Valid(rackID) {
 		return []application.Placement{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT `+placementCols+` FROM infrastructure.rack_placements
@@ -357,7 +342,7 @@ func (r *Repository) ActivePlacementsAfter(ctx context.Context, afterID string, 
 	if afterID == "" {
 		afterID = "00000000-0000-0000-0000-000000000000"
 	}
-	if !validUUID(afterID) {
+	if !uuidcheck.Valid(afterID) {
 		return nil, application.ErrInvalidCursor
 	}
 	rows, err := r.pool.Query(ctx, `SELECT `+prefixed("p", placementCols)+`, k.name
@@ -390,7 +375,7 @@ func prefixed(alias, cols string) string {
 }
 
 func (r *Repository) ListPlacements(ctx context.Context, rackID string, includeRemoved bool, page application.Page) (application.Result[application.Placement], error) {
-	if !validUUID(rackID) {
+	if !uuidcheck.Valid(rackID) {
 		return application.Result[application.Placement]{Items: []application.Placement{}}, nil
 	}
 	conds := []string{"rack_id = $1::uuid"}
@@ -401,7 +386,7 @@ func (r *Repository) ListPlacements(ctx context.Context, rackID string, includeR
 }
 
 func (r *Repository) WhereIs(ctx context.Context, assetID string) (application.AssetLocation, error) {
-	if !validUUID(assetID) {
+	if !uuidcheck.Valid(assetID) {
 		return application.AssetLocation{}, application.ErrNotFound
 	}
 	var l application.AssetLocation
@@ -464,7 +449,7 @@ func (r *Repository) GetVM(ctx context.Context, id string) (application.VirtualM
 func (r *Repository) VMIDsWithHypervisor(ctx context.Context, afterID string, limit int) ([]string, error) {
 	var after *string
 	if afterID != "" {
-		if !validUUID(afterID) {
+		if !uuidcheck.Valid(afterID) {
 			return nil, nil
 		}
 		after = &afterID
@@ -491,7 +476,7 @@ func (r *Repository) VMIDsWithHypervisor(ctx context.Context, afterID string, li
 func (r *Repository) VMsByIDs(ctx context.Context, ids []string) ([]application.VirtualMachine, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -514,10 +499,6 @@ func (r *Repository) VMsByIDs(ctx context.Context, ids []string) ([]application.
 	return out, rows.Err()
 }
 
-func likeEscape(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
-}
-
 // ListVMs filters by state and hypervisor with the keyset order of the primary
 // key. The name search is an unindexed ILIKE scan: Virtual Machines are
 // hand-entered and bounded in the hundreds to low thousands, so the scan is
@@ -536,7 +517,7 @@ func (r *Repository) ListVMs(ctx context.Context, f application.VMFilter) (appli
 		add("hypervisor_asset_id = $%d::uuid", f.HypervisorAssetID)
 	}
 	if f.Query != "" {
-		add(`name ILIKE $%d ESCAPE '\'`, "%"+likeEscape(f.Query)+"%")
+		add(`name ILIKE $%d ESCAPE '\'`, "%"+database.EscapeLike(f.Query)+"%")
 	}
 	return listPage(ctx, r, "infrastructure.virtual_machines", vmCols, conds, args, f.Page, scanVM, func(v application.VirtualMachine) string { return v.ID })
 }

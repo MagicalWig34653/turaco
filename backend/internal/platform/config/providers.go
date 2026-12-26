@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // GraphRegistration is one Microsoft Graph app registration used with the client credentials flow. Turaco has a
@@ -46,10 +48,10 @@ func loadGraph(prefix string) (GraphRegistration, error) {
 	if !g.Configured {
 		return g, nil
 	}
-	if !entraGUID.MatchString(g.TenantID) {
+	if !uuidcheck.Valid(g.TenantID) {
 		return GraphRegistration{}, fmt.Errorf("%sTENANT_ID must be the tenant GUID", prefix)
 	}
-	if !entraGUID.MatchString(g.ClientID) {
+	if !uuidcheck.Valid(g.ClientID) {
 		return GraphRegistration{}, fmt.Errorf("%sCLIENT_ID must be the application (client) GUID", prefix)
 	}
 	hasCert := g.CertificateFile != "" || g.PrivateKeyFile != ""

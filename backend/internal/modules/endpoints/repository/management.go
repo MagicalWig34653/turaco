@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/endpoints/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var _ application.ManagementStore = (*Repository)(nil)
@@ -574,7 +575,7 @@ func (r *Repository) ListArtifacts(ctx context.Context, f application.ArtifactFi
 		q.add("lower(name) LIKE $%d", prefixPattern(strings.ToLower(f.Query)))
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.ArtifactResult{}, application.ErrInvalidCursor
 		}
 		q.add("id > $%d::uuid", page.Cursor)
@@ -680,7 +681,7 @@ func (r *Repository) ListManagementFilters(ctx context.Context, f application.Fi
 		q.add("lower(name) LIKE $%d", prefixPattern(strings.ToLower(f.Query)))
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.ManagementFilterResult{}, application.ErrInvalidCursor
 		}
 		q.add("id > $%d::uuid", page.Cursor)
@@ -715,7 +716,7 @@ func (r *Repository) ListDeviceObservations(ctx context.Context, deviceID string
 	args := []any{deviceID}
 	cursor := ""
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.ObservationResult{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)

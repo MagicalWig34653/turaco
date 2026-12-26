@@ -14,6 +14,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/servicedesk/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores tickets and comments.
@@ -85,7 +86,7 @@ func (r *Repository) InsertTx(ctx context.Context, tx pgx.Tx, t application.Tick
 }
 
 func (r *Repository) LockTx(ctx context.Context, tx pgx.Tx, id string) (application.Ticket, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Ticket{}, application.ErrNotFound
 	}
 	t, err := scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM servicedesk.tickets WHERE id = $1::uuid FOR UPDATE`, id))
@@ -140,7 +141,7 @@ func (r *Repository) UpdateDeviceTx(ctx context.Context, tx pgx.Tx, id string, a
 
 // Duplicates implements application.DuplicateStore: the tickets marked as duplicates of the ticket, newest first.
 func (r *Repository) Duplicates(ctx context.Context, id string, limit int) ([]application.Ticket, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return nil, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT `+columns+` FROM servicedesk.tickets WHERE duplicate_of_ticket_id = $1::uuid ORDER BY created_at DESC, id LIMIT $2`, id, limit)
@@ -160,7 +161,7 @@ func (r *Repository) Duplicates(ctx context.Context, id string, limit int) ([]ap
 }
 
 func (r *Repository) Get(ctx context.Context, id string) (application.Ticket, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Ticket{}, application.ErrNotFound
 	}
 	t, err := scan(r.pool.QueryRow(ctx, `SELECT `+columns+` FROM servicedesk.tickets WHERE id = $1::uuid`, id))
@@ -220,7 +221,7 @@ func (r *Repository) CommentByKeyTx(ctx context.Context, tx pgx.Tx, key string) 
 }
 
 func (r *Repository) Comments(ctx context.Context, ticketID string, includeInternal bool) ([]application.Comment, error) {
-	if !validUUID(ticketID) {
+	if !uuidcheck.Valid(ticketID) {
 		return []application.Comment{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `
@@ -250,26 +251,9 @@ func nilIfEmpty(s string) *string {
 	return &s
 }
 
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
-}
-
 // TicketEvents implements application.HistoryStore: the newest 200 audit events of the Ticket, oldest first.
 func (r *Repository) TicketEvents(ctx context.Context, ticketID string, limit int) ([]audit.Event, error) {
-	if !validUUID(ticketID) {
+	if !uuidcheck.Valid(ticketID) {
 		return []audit.Event{}, nil
 	}
 	res, err := audit.NewReader(r.pool).List(ctx, audit.Filter{TargetType: "ticket", TargetID: strings.ToLower(ticketID)}, audit.Page{Limit: min(limit, audit.MaxLimit)})

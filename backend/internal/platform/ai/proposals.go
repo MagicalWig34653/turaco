@@ -18,6 +18,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // AI Proposals (F12 A-C, ADR-0029 decision 4). A write tool call creates a proposal; nothing runs until the creating
@@ -266,7 +267,7 @@ func (s *Service) GetProposal(ctx context.Context, c Caller, id string) (Proposa
 	if err != nil {
 		return Proposal{}, err
 	}
-	if !uuidRE.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Proposal{}, ErrNotFound
 	}
 	p, err := s.store.findProposal(ctx, fresh, strings.ToLower(id))
@@ -281,7 +282,7 @@ func (s *Service) DismissProposal(ctx context.Context, c Caller, id string) (Pro
 	if _, err := s.gate(ctx, c); err != nil {
 		return Proposal{}, err
 	}
-	if !uuidRE.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Proposal{}, ErrNotFound
 	}
 	id = strings.ToLower(id)
@@ -330,7 +331,7 @@ func (s *Service) ConfirmProposal(ctx context.Context, c Caller, id, hash string
 	if err != nil {
 		return Proposal{}, err
 	}
-	if !uuidRE.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Proposal{}, ErrNotFound
 	}
 	id = strings.ToLower(id)
@@ -416,7 +417,7 @@ func (s *Service) executeProposal(ctx context.Context, c Caller, p proposalRow, 
 			return Proposal{}, ErrExecutionUnknown
 		}
 		if found {
-			if !targetRE.MatchString(res.Result.Type) || !uuidRE.MatchString(res.Result.ID) {
+			if !targetRE.MatchString(res.Result.Type) || !uuidcheck.Valid(res.Result.ID) {
 				return Proposal{}, ErrExecutionUnknown
 			}
 			return s.endProposal(ctx, c, p, token, ProposalExecuted, "ok", &ResourceRef{Type: res.Result.Type, ID: strings.ToLower(res.Result.ID)})
@@ -444,7 +445,7 @@ func (s *Service) executeProposal(ctx context.Context, c Caller, p proposalRow, 
 		s.cfg.Logger.Error("ai proposal execution failed", "proposal_id", p.ID, "tool", p.ToolName, "request_id", c.CorrelationID, "error", err)
 		return Proposal{}, ErrExecutionUnknown
 	}
-	if !targetRE.MatchString(res.Result.Type) || !uuidRE.MatchString(res.Result.ID) {
+	if !targetRE.MatchString(res.Result.Type) || !uuidcheck.Valid(res.Result.ID) {
 		s.cfg.Logger.Error("ai proposal execution returned an invalid result reference", "proposal_id", p.ID, "tool", p.ToolName)
 		return Proposal{}, ErrExecutionUnknown
 	}

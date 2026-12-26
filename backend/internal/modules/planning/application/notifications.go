@@ -10,6 +10,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/notifications"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // NotificationCategories are the notification categories Planning creates:
@@ -49,7 +50,7 @@ func (n *Notifications) OnStatusChanged(ctx context.Context, tx pgx.Tx, ev event
 	if err := json.Unmarshal(ev.Payload, &p); err != nil {
 		return events.Permanent(fmt.Errorf("decode %s payload: %w", ev.EventType, err))
 	}
-	if !uuidPattern.MatchString(p.InitiativeID) || !uuidPattern.MatchString(p.OwnerID) {
+	if !uuidcheck.Valid(p.InitiativeID) || !uuidcheck.Valid(p.OwnerID) {
 		return events.Permanent(fmt.Errorf("invalid initiative or owner id in %s", ev.EventType))
 	}
 	p.InitiativeID, p.OwnerID = strings.ToLower(p.InitiativeID), strings.ToLower(p.OwnerID)

@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Target Set definitions (F9 G2, docs/product/f9-software-lifecycle-design.md). A definition is a closed,
@@ -196,7 +197,7 @@ func uuidList(name string, in []string, max int) ([]string, error) {
 	}
 	out := make([]string, 0, len(in))
 	for _, v := range in {
-		if !validUUID(v) {
+		if !uuidcheck.Valid(v) {
 			return nil, invalid("%s must contain ids", name)
 		}
 		out = append(out, strings.ToLower(v))

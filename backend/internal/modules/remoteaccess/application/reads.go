@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // MaskPeerID hides all but the last three characters of a peer id; administrators see it whole.
@@ -184,7 +186,7 @@ func (s *Service) isApprover(ctx context.Context, sessionID, userID string) (boo
 // GetSession returns a session with its transitions to its initiator, to remote_access.view_sessions holders and
 // to its approvers; anyone else gets ErrNotFound.
 func (s *Service) GetSession(ctx context.Context, p Principal, id string) (SessionDetail, error) {
-	if !uuidPattern.MatchString(id) || p.UserID == "" {
+	if !uuidcheck.Valid(id) || p.UserID == "" {
 		return SessionDetail{}, ErrNotFound
 	}
 	cur, err := s.store.GetSession(ctx, strings.ToLower(id))

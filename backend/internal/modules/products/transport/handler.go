@@ -106,12 +106,7 @@ func toList[A, T any](res application.Result[A], conv func(A) T) listResponse[T]
 }
 
 func parsePage(w http.ResponseWriter, r *http.Request) (application.Page, bool) {
-	limit, err := httpx.ParseLimit(r)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "products.invalid_limit", "The limit must be a positive integer.")
-		return application.Page{}, false
-	}
-	return application.Page{Limit: limit, Cursor: r.URL.Query().Get("cursor")}.Normalize(), true
+	return httpx.ParsePage(w, r, "products.invalid_limit")
 }
 
 func parseQuery(w http.ResponseWriter, r *http.Request) (string, bool) {

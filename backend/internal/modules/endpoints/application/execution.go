@@ -13,6 +13,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/integrations/intune"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Deployment execution operations (F9 G3). Every operation needs deployments.execute (a person), expectedVersion
@@ -86,7 +87,7 @@ func (s *Service) execPreamble(c Caller, p Principal, expected *int, id string) 
 	if c.Actor.UserID == "" {
 		return invalid("deployments are executed by a person")
 	}
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return ErrNotFound
 	}
 	if expected == nil {
@@ -499,7 +500,7 @@ func (s *Service) ringOp(c Caller, p Principal, id, ringID string, expected *int
 	if err := s.execPreamble(c, p, expected, id); err != nil {
 		return err
 	}
-	if !validUUID(ringID) {
+	if !uuidcheck.Valid(ringID) {
 		return ErrNotFound
 	}
 	return nil
@@ -831,7 +832,7 @@ func (s *Service) RequestRingApproval(ctx context.Context, c Caller, p Principal
 // onRingApprovalDecided applies the decision of a ring promotion Approval; it is idempotent and verifies the
 // decision through the Approvals contract (status, decider holds deployments.approve and did not plan or start).
 func (s *Service) onRingApprovalDecided(ctx context.Context, tx pgx.Tx, ev events.OutboxEvent, runID, approvalID, decision string) error {
-	if !validUUID(runID) {
+	if !uuidcheck.Valid(runID) {
 		return events.Permanent(errors.New("approval decision names an invalid ring run id"))
 	}
 	pre, err := s.store.RingRunByIDTx(ctx, tx, strings.ToLower(runID))
@@ -953,7 +954,7 @@ func (s *Service) cancelRunning(ctx context.Context, tx pgx.Tx, c Caller, st exe
 
 // deploymentForRead applies the plan read rule: deployments read access, owner, creator and approvers.
 func (s *Service) deploymentForRead(ctx context.Context, p Principal, id string) (Deployment, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return Deployment{}, ErrNotFound
 	}
 	d, err := s.store.GetDeployment(ctx, strings.ToLower(id))
@@ -1098,7 +1099,7 @@ func (s *Service) ListRingTargets(ctx context.Context, p Principal, id, ringID, 
 	if state != "" && !slices.Contains(TargetStates, state) {
 		return TargetResult{}, invalid("state must be one of %s", strings.Join(TargetStates, ", "))
 	}
-	if !validUUID(ringID) {
+	if !uuidcheck.Valid(ringID) {
 		return TargetResult{}, ErrNotFound
 	}
 	runs, err := s.store.RingRuns(ctx, d.ID)

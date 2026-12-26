@@ -14,6 +14,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/approvals/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 type Repository struct{ pool *pgxpool.Pool }
@@ -26,7 +27,7 @@ var (
 func New(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
 
 func (r *Repository) CountPending(ctx context.Context, userID string, teamIDs []string) (int, error) {
-	if !validUUID(userID) {
+	if !uuidcheck.Valid(userID) {
 		return 0, nil
 	}
 	var n int
@@ -99,26 +100,9 @@ func (r *Repository) InsertTx(ctx context.Context, tx pgx.Tx, c application.Call
 	return a, nil
 }
 
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
-}
-
 // GetTx reads an approval inside the caller's transaction (outbox consumers).
 func (r *Repository) GetTx(ctx context.Context, tx pgx.Tx, id string) (application.Approval, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Approval{}, application.ErrNotFound
 	}
 	a, err := scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM approvals.approvals WHERE id = $1::uuid`, id))
@@ -132,7 +116,7 @@ func (r *Repository) GetTx(ctx context.Context, tx pgx.Tx, id string) (applicati
 }
 
 func (r *Repository) Get(ctx context.Context, id string) (application.Approval, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Approval{}, application.ErrNotFound
 	}
 	a, err := scan(r.pool.QueryRow(ctx, `SELECT `+columns+` FROM approvals.approvals WHERE id = $1::uuid`, id))
@@ -146,7 +130,7 @@ func (r *Repository) Get(ctx context.Context, id string) (application.Approval, 
 }
 
 func (r *Repository) Decide(ctx context.Context, c application.Caller, id string, decide func(application.Approval) (application.Approval, []application.Event, error)) (application.Approval, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Approval{}, application.ErrNotFound
 	}
 	var out application.Approval
@@ -193,7 +177,7 @@ func (r *Repository) Decide(ctx context.Context, c application.Caller, id string
 }
 
 func (r *Repository) CancelBySubjectTx(ctx context.Context, tx pgx.Tx, c application.Caller, subjectType, subjectID string) (int, error) {
-	if !validUUID(subjectID) {
+	if !uuidcheck.Valid(subjectID) {
 		return 0, nil
 	}
 	rows, err := tx.Query(ctx, `SELECT `+columns+` FROM approvals.approvals
@@ -231,7 +215,7 @@ func (r *Repository) CancelBySubjectTx(ctx context.Context, tx pgx.Tx, c applica
 }
 
 func (r *Repository) ForSubject(ctx context.Context, subjectType, subjectID string) ([]application.Approval, error) {
-	if !validUUID(subjectID) {
+	if !uuidcheck.Valid(subjectID) {
 		return []application.Approval{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT `+columns+` FROM approvals.approvals WHERE subject_type = $1 AND subject_id = $2::uuid ORDER BY step_index`, subjectType, subjectID)
@@ -251,7 +235,7 @@ func (r *Repository) ForSubject(ctx context.Context, subjectType, subjectID stri
 }
 
 func (r *Repository) Inbox(ctx context.Context, q application.InboxQuery) (application.Result, error) {
-	if !validUUID(q.UserID) {
+	if !uuidcheck.Valid(q.UserID) {
 		return application.Result{Items: []application.Approval{}}, nil
 	}
 	page := q.Page.Normalize()
@@ -265,7 +249,7 @@ func (r *Repository) Inbox(ctx context.Context, q application.InboxQuery) (appli
 			AND NOT ($1::uuid = ANY(excluded_user_ids))`)
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -298,7 +282,7 @@ func (r *Repository) Inbox(ctx context.Context, q application.InboxQuery) (appli
 }
 
 func (r *Repository) IsApproverFor(ctx context.Context, subjectType, subjectID, userID string, teamIDs []string) (bool, error) {
-	if !validUUID(subjectID) || !validUUID(userID) {
+	if !uuidcheck.Valid(subjectID) || !uuidcheck.Valid(userID) {
 		return false, nil
 	}
 	var ok bool

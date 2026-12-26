@@ -12,6 +12,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var systemActor = audit.SystemActor("planning-workflow")
@@ -141,7 +142,7 @@ func (s *Service) OnApprovalDecided(ctx context.Context, tx pgx.Tx, ev events.Ou
 	if p.ApprovalID == "" {
 		return events.Permanent(fmt.Errorf("approval decision of initiative %s carries no approval id", p.SubjectID))
 	}
-	if !uuidPattern.MatchString(p.SubjectID) {
+	if !uuidcheck.Valid(p.SubjectID) {
 		return events.Permanent(fmt.Errorf("approval decision names an invalid initiative id"))
 	}
 	cur, err := s.store.LockTx(ctx, tx, strings.ToLower(p.SubjectID))

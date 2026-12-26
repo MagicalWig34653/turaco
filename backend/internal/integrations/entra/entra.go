@@ -17,7 +17,6 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +24,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/integrations/microsoft"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/authentication"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/config"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 const (
@@ -39,8 +39,6 @@ const (
 	maxIATAge          = 10 * time.Minute
 	consumerTenantGUID = "9188040d-6c67-4c5b-b112-36a304b66dad"
 )
-
-var guid = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // Provider implements authentication.OIDCProvider for Entra ID.
 type Provider struct {
@@ -268,7 +266,7 @@ func (p *Provider) validate(ctx context.Context, raw, nonce string) (authenticat
 func (p *Provider) checkClaims(c claims, nonce string) (authentication.VerifiedIdentity, error) {
 	invalid := authentication.VerifiedIdentity{}
 	tid, oid := strings.ToLower(c.Tid), strings.ToLower(c.Oid)
-	if !guid.MatchString(tid) || !guid.MatchString(oid) || c.Ver != "2.0" {
+	if !uuidcheck.ValidLower(tid) || !uuidcheck.ValidLower(oid) || c.Ver != "2.0" {
 		return invalid, authentication.ErrOIDCInvalid
 	}
 	// The issuer is bound to the token's own tenant, so a token of tenant B cannot pass as tenant A.

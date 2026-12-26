@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"errors"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Service performs Presence operations. Audit actions are presence.settings.updated, presence.settings.purged,
@@ -61,12 +61,11 @@ func (s *Service) WithClock(now func() time.Time) *Service {
 func (s *Service) ModuleEnabled() bool { return s.enabled }
 
 var (
-	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	systemActor = audit.SystemActor("presence-retention")
 )
 
 func checkID(id string) (string, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return "", invalid("ids must be UUIDs")
 	}
 	return strings.ToLower(id), nil

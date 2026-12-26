@@ -13,6 +13,8 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/products/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores manufacturers, categories and products.
@@ -58,7 +60,7 @@ func change[T any](ctx context.Context, r *Repository, c application.Caller, id,
 	scan func(pgx.Row) (T, error), args func(T) []any, state func(T) any,
 	decide func(T) (application.Change[T], error)) (T, error) {
 	var zero, out T
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return zero, application.ErrNotFound
 	}
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
@@ -93,7 +95,7 @@ func listPage[T any](ctx context.Context, r *Repository, table, columns string, 
 	scan func(pgx.Row) (T, error), id func(T) string) (application.Result[T], error) {
 	page = page.Normalize()
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result[T]{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -129,24 +131,7 @@ func listPage[T any](ctx context.Context, r *Repository, table, columns string, 
 }
 
 func prefixPattern(q string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
+	return database.EscapeLike(q)
 }
 
 // ---- manufacturers ----
@@ -200,7 +185,7 @@ func scanCategory(row pgx.Row) (application.Category, error) {
 }
 
 func (r *Repository) InsertCategory(ctx context.Context, c application.Caller, name string, parentID *string) (application.Category, error) {
-	if parentID != nil && !validUUID(*parentID) {
+	if parentID != nil && !uuidcheck.Valid(*parentID) {
 		return application.Category{}, application.ErrReferenceNotFound
 	}
 	var out application.Category
@@ -256,7 +241,7 @@ func productState(p application.Product) any {
 
 func (r *Repository) InsertProduct(ctx context.Context, c application.Caller, n application.NewProduct) (application.Product, error) {
 	for _, ref := range []*string{n.ManufacturerID, n.CategoryID} {
-		if ref != nil && !validUUID(*ref) {
+		if ref != nil && !uuidcheck.Valid(*ref) {
 			return application.Product{}, application.ErrReferenceNotFound
 		}
 	}
@@ -280,7 +265,7 @@ func (r *Repository) InsertProduct(ctx context.Context, c application.Caller, n 
 func (r *Repository) ProductsByIDs(ctx context.Context, ids []string) ([]application.Product, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -304,7 +289,7 @@ func (r *Repository) ProductsByIDs(ctx context.Context, ids []string) ([]applica
 }
 
 func (r *Repository) GetProduct(ctx context.Context, id string) (application.Product, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Product{}, application.ErrNotFound
 	}
 	p, err := scanProduct(r.pool.QueryRow(ctx, `SELECT `+productCols+` FROM products.products WHERE id = $1::uuid`, id))
@@ -342,7 +327,7 @@ func (r *Repository) ListProducts(ctx context.Context, f application.ProductFilt
 		if ref.val == "" {
 			continue
 		}
-		if !validUUID(ref.val) {
+		if !uuidcheck.Valid(ref.val) {
 			return application.Result[application.Product]{Items: []application.Product{}}, nil
 		}
 		add(ref.col+" = ?::uuid", ref.val)
@@ -356,7 +341,7 @@ func (r *Repository) ListProducts(ctx context.Context, f application.ProductFilt
 func (r *Repository) CategoriesByIDs(ctx context.Context, ids []string) (map[string]bool, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -389,7 +374,7 @@ func (r *Repository) SearchProductIDs(ctx context.Context, text string, limit in
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(text)
+	esc := database.EscapeLike(text)
 	var cond string
 	var arg string
 	if len([]rune(text)) >= 3 {

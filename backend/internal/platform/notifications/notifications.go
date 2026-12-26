@@ -14,6 +14,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 const (
@@ -59,20 +62,7 @@ type Notification struct {
 }
 
 // Page is cursor pagination, newest first; Cursor is the last id of the previous page.
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page; NextCursor is empty on the last page.
 type Result struct {
@@ -110,7 +100,7 @@ func (s *Service) WithEmail() *Service {
 // DedupeKey for the same recipient is a no-op.
 func (s *Service) Create(ctx context.Context, tx pgx.Tx, in Intent) (bool, error) {
 	switch {
-	case !validUUID(in.RecipientUserID):
+	case !uuidcheck.Valid(in.RecipientUserID):
 		return false, errors.New("notifications: recipient must be a user id")
 	case !s.categories.Valid(in.Category):
 		return false, fmt.Errorf("notifications: unregistered category %q", in.Category)
@@ -118,7 +108,7 @@ func (s *Service) Create(ctx context.Context, tx pgx.Tx, in Intent) (bool, error
 		return false, errors.New("notifications: dedupe key is required")
 	case (in.LinkType == "") != (in.LinkID == ""):
 		return false, errors.New("notifications: link type and id go together")
-	case in.LinkID != "" && !validUUID(in.LinkID):
+	case in.LinkID != "" && !uuidcheck.Valid(in.LinkID):
 		return false, errors.New("notifications: link id must be a uuid")
 	}
 	params := []byte(`{}`)
@@ -184,14 +174,14 @@ func (s *Service) List(ctx context.Context, userID string, unreadOnly bool, p Pa
 
 // ListOnly is List restricted to categories that start with one of the prefixes (nil: no restriction).
 func (s *Service) ListOnly(ctx context.Context, userID string, unreadOnly bool, p Page, prefixes []string) (Result, error) {
-	p = p.normalize()
-	if !validUUID(userID) {
+	p = p.Normalize()
+	if !uuidcheck.Valid(userID) {
 		return Result{Items: []Notification{}}, nil
 	}
 	args := []any{userID, unreadOnly, p.Limit + 1, prefixes}
 	cursor := ""
 	if p.Cursor != "" {
-		if !validUUID(p.Cursor) {
+		if !uuidcheck.Valid(p.Cursor) {
 			return Result{}, ErrInvalidCursor
 		}
 		args = append(args, p.Cursor)
@@ -237,7 +227,7 @@ func (s *Service) UnreadCount(ctx context.Context, userID string) (int, error) {
 
 // UnreadCountOnly is UnreadCount restricted to categories that start with one of the prefixes (nil: no restriction).
 func (s *Service) UnreadCountOnly(ctx context.Context, userID string, prefixes []string) (int, error) {
-	if !validUUID(userID) {
+	if !uuidcheck.Valid(userID) {
 		return 0, nil
 	}
 	var n int
@@ -258,7 +248,7 @@ func (s *Service) UnreadCountOnly(ctx context.Context, userID string, prefixes [
 // recipients: the object was dealt with, so its notifications no longer ask for attention (an approval that was
 // decided stays unread for the other approvers otherwise). It returns the number of notifications changed.
 func (s *Service) MarkReadByLink(ctx context.Context, linkType, linkID string, categories []string) (int, error) {
-	if linkType == "" || !validUUID(linkID) || len(categories) == 0 {
+	if linkType == "" || !uuidcheck.Valid(linkID) || len(categories) == 0 {
 		return 0, nil
 	}
 	tag, err := s.pool.Exec(ctx, `
@@ -273,7 +263,7 @@ func (s *Service) MarkReadByLink(ctx context.Context, linkType, linkID string, c
 // MarkRead marks one of the recipient's notifications read (idempotent).
 // Another User's or an unknown id is ErrNotFound.
 func (s *Service) MarkRead(ctx context.Context, userID, id string) error {
-	if !validUUID(userID) || !validUUID(id) {
+	if !uuidcheck.Valid(userID) || !uuidcheck.Valid(id) {
 		return ErrNotFound
 	}
 	tag, err := s.pool.Exec(ctx, `
@@ -291,7 +281,7 @@ func (s *Service) MarkRead(ctx context.Context, userID, id string) error {
 // MarkAllRead marks all of the recipient's unread notifications read and
 // returns how many changed.
 func (s *Service) MarkAllRead(ctx context.Context, userID string) (int, error) {
-	if !validUUID(userID) {
+	if !uuidcheck.Valid(userID) {
 		return 0, nil
 	}
 	tag, err := s.pool.Exec(ctx, `
@@ -301,21 +291,4 @@ func (s *Service) MarkAllRead(ctx context.Context, userID string) (int, error) {
 		return 0, fmt.Errorf("mark all notifications read: %w", err)
 	}
 	return int(tag.RowsAffected()), nil
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
 }

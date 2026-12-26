@@ -7,10 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // schemaNode is the supported JSON-schema subset for tool input: an object whose properties are strings
@@ -31,8 +32,6 @@ type schemaNode struct {
 	Audit                string                 `json:"x-audit"`
 	Description          string                 `json:"description"`
 }
-
-var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // compileSchema parses and checks the tool input schema (registration time).
 func compileSchema(raw json.RawMessage) (*schemaNode, error) {
@@ -129,7 +128,7 @@ func (s *schemaNode) validate(raw json.RawMessage) (map[string]any, error) {
 			if p.MinLength != nil && utf8.RuneCountInString(str) < *p.MinLength {
 				return nil, fmt.Errorf("argument %q is too short", k)
 			}
-			if p.Format == "uuid" && !uuidRE.MatchString(str) {
+			if p.Format == "uuid" && !uuidcheck.Valid(str) {
 				return nil, fmt.Errorf("argument %q must be a UUID", k)
 			}
 			if len(p.Enum) > 0 && !slices.Contains(p.Enum, str) {

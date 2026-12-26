@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Operations an Initiative's status offers the caller (the UI shows them;
@@ -79,7 +80,7 @@ func (s *Service) canRead(ctx context.Context, p Principal, i Initiative) (bool,
 }
 
 func (s *Service) readable(ctx context.Context, p Principal, id string) (Initiative, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Initiative{}, ErrNotFound
 	}
 	i, err := s.store.Get(ctx, strings.ToLower(id))
@@ -106,7 +107,7 @@ func (s *Service) List(ctx context.Context, p Principal, f Filter) (Result[Initi
 		return Result[Initiative]{}, invalid("unknown status")
 	}
 	if f.OwnerID != "" {
-		if !uuidPattern.MatchString(f.OwnerID) {
+		if !uuidcheck.Valid(f.OwnerID) {
 			return Result[Initiative]{}, invalid("ids must be UUIDs")
 		}
 		f.OwnerID = strings.ToLower(f.OwnerID)

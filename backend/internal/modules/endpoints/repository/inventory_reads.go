@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/endpoints/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
 )
 
 // Inventory reads for endpoints/public. Callers validate ids and bound the limits.
@@ -208,7 +209,7 @@ func (r *Repository) AssetIDsByHostname(ctx context.Context, text string, limit 
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(text)
+	esc := database.EscapeLike(text)
 	pattern := esc + "%"
 	if len([]rune(text)) >= 3 {
 		pattern = "%" + esc + "%"

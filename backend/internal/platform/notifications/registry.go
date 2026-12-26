@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // EmailText is the localized text of a notification email. Subject contains
@@ -205,7 +207,7 @@ func (r *Registry) Lookup(name string) (Category, bool) {
 // have none, and ids are validated so nothing user-controlled reaches a URL.
 func (r *Registry) linkPath(linkType, linkID string) string {
 	path, ok := r.linkPaths[linkType]
-	if !ok || !validUUID(linkID) {
+	if !ok || !uuidcheck.Valid(linkID) {
 		return ""
 	}
 	return strings.Replace(path, "{id}", linkID, 1)

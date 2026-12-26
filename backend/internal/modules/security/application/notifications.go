@@ -14,6 +14,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/notifications"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // NotificationCategories are the notification categories Security creates: security.advisory tells the
@@ -190,7 +191,7 @@ func (n *Notifications) OnAdvisoryPublished(ctx context.Context, tx pgx.Tx, ev e
 	if err := json.Unmarshal(ev.Payload, &p); err != nil {
 		return events.Permanent(fmt.Errorf("decode %s payload: %w", ev.EventType, err))
 	}
-	if !uuidPattern.MatchString(p.AdvisoryID) || p.After != "" && !uuidPattern.MatchString(p.After) {
+	if !uuidcheck.Valid(p.AdvisoryID) || p.After != "" && !uuidcheck.Valid(p.After) {
 		return events.Permanent(fmt.Errorf("invalid ids in %s", ev.EventType))
 	}
 	a, err := n.store.GetAdvisory(ctx, strings.ToLower(p.AdvisoryID))

@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/authentication"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/httpx"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Limiter is the attempt counter (authentication.Throttle).
@@ -40,8 +40,6 @@ const (
 	// codeClosed is the one answer for every failure before the token is accepted.
 	codeClosed = "setup.unavailable"
 )
-
-var guidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // Register adds GET /api/v1/setup/status and POST /api/v1/setup/first-administrator.
 func (h *Handler) Register(mux *http.ServeMux) {
@@ -117,7 +115,7 @@ func (h *Handler) firstAdministrator(w http.ResponseWriter, r *http.Request) {
 	}
 	// The operator is trusted from here on: specific answers help them correct the input.
 	if req.User == "" || len(req.User) > 320 || (req.Tenant == "") != (req.Object == "") ||
-		(req.Tenant != "" && (!guidPattern.MatchString(req.Tenant) || !guidPattern.MatchString(req.Object))) {
+		(req.Tenant != "" && (!uuidcheck.Valid(req.Tenant) || !uuidcheck.Valid(req.Object))) {
 		httpx.WriteError(w, http.StatusBadRequest, "setup.invalid_request", "The request is invalid.")
 		return
 	}

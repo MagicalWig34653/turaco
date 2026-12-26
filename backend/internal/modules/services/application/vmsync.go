@@ -13,6 +13,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // VMLinks keeps the derived relationship "VM RUNS_ON hypervisor Asset" in step
@@ -35,7 +36,7 @@ func (v *VMLinks) OnVirtualMachineChanged(ctx context.Context, tx pgx.Tx, ev eve
 	var payload struct {
 		VirtualMachineID string `json:"virtualMachineId"`
 	}
-	if err := json.Unmarshal(ev.Payload, &payload); err != nil || !uuidPattern.MatchString(payload.VirtualMachineID) {
+	if err := json.Unmarshal(ev.Payload, &payload); err != nil || !uuidcheck.Valid(payload.VirtualMachineID) {
 		return events.Permanent(fmt.Errorf("VirtualMachineChanged: malformed payload"))
 	}
 	return v.Sync(ctx, tx, strings.ToLower(payload.VirtualMachineID), ev.CorrelationID)

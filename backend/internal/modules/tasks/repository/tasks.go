@@ -14,6 +14,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores tasks in platform.tasks.
@@ -76,7 +77,7 @@ func actorID(c application.Caller) *string {
 }
 
 func (r *Repository) Get(ctx context.Context, id string) (application.Task, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Task{}, application.ErrNotFound
 	}
 	t, err := scan(r.pool.QueryRow(ctx, `SELECT `+columns+` FROM platform.tasks WHERE id = $1::uuid`, id))
@@ -91,7 +92,7 @@ func (r *Repository) Get(ctx context.Context, id string) (application.Task, erro
 
 // GetTx reads a task inside the caller's transaction (outbox consumers).
 func (r *Repository) GetTx(ctx context.Context, tx pgx.Tx, id string) (application.Task, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Task{}, application.ErrNotFound
 	}
 	t, err := scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM platform.tasks WHERE id = $1::uuid`, id))
@@ -146,7 +147,7 @@ func (r *Repository) InsertTx(ctx context.Context, tx pgx.Tx, c application.Call
 }
 
 func (r *Repository) CancelByContextTx(ctx context.Context, tx pgx.Tx, c application.Caller, contextType, contextID, reason string) (int, error) {
-	if !validUUID(contextID) {
+	if !uuidcheck.Valid(contextID) {
 		return 0, nil
 	}
 	rows, err := tx.Query(ctx, `SELECT `+columns+` FROM platform.tasks
@@ -190,7 +191,7 @@ func (r *Repository) CancelByContextTx(ctx context.Context, tx pgx.Tx, c applica
 func (r *Repository) ListByIDs(ctx context.Context, ids []string) ([]application.Task, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -265,7 +266,7 @@ func (r *Repository) StatusesTx(ctx context.Context, tx pgx.Tx, ids []string) (m
 	out := map[string]string{}
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -288,7 +289,7 @@ func (r *Repository) StatusesTx(ctx context.Context, tx pgx.Tx, ids []string) (m
 }
 
 func (r *Repository) Change(ctx context.Context, c application.Caller, id string, decide func(application.Task) (application.Change, error)) (application.Task, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Task{}, application.ErrNotFound
 	}
 	var out application.Task
@@ -360,7 +361,7 @@ var _ application.CountStore = (*Repository)(nil)
 
 // CountMine implements application.CountStore.
 func (r *Repository) CountMine(ctx context.Context, statuses []string, m application.Mine, limit int) (int, error) {
-	if !validUUID(m.UserID) {
+	if !uuidcheck.Valid(m.UserID) {
 		return 0, nil
 	}
 	teams := m.TeamIDs
@@ -375,23 +376,6 @@ func (r *Repository) CountMine(ctx context.Context, statuses []string, m applica
 		return 0, fmt.Errorf("count tasks: %w", err)
 	}
 	return n, nil
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
 }
 
 func (r *Repository) OverdueByTwoTypes(ctx context.Context, typeA string, idsA []string, typeB string, idsB []string) (int, error) {

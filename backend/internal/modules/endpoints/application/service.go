@@ -19,6 +19,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Service performs Endpoints operations. Audit actions: endpoints.device.linked,
@@ -269,23 +270,6 @@ func (s *Service) resolveLinkFindings(ctx context.Context, tx pgx.Tx, c Caller, 
 	return nil
 }
 
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
-}
-
 // ---- manual link and unlink ----
 
 // ManualLink links a Device to an Asset by hand and stops automatic matching from undoing it later.
@@ -308,10 +292,10 @@ func (s *Service) ManualLink(ctx context.Context, c Caller, p Principal, deviceI
 	if expectedVersion == nil {
 		return Device{}, invalid("expectedVersion is required")
 	}
-	if !validUUID(deviceID) {
+	if !uuidcheck.Valid(deviceID) {
 		return Device{}, ErrNotFound
 	}
-	if !validUUID(assetID) {
+	if !uuidcheck.Valid(assetID) {
 		return Device{}, ErrAssetInvalid
 	}
 	asset, exists, err := s.assets.ByID(ctx, assetID)
@@ -383,7 +367,7 @@ func (s *Service) ManualUnlink(ctx context.Context, c Caller, p Principal, devic
 	if expectedVersion == nil {
 		return Device{}, invalid("expectedVersion is required")
 	}
-	if !validUUID(deviceID) {
+	if !uuidcheck.Valid(deviceID) {
 		return Device{}, ErrNotFound
 	}
 	var out Device
@@ -530,7 +514,7 @@ func (s *Service) GetDevice(ctx context.Context, p Principal, id string) (Device
 	if !p.canView() {
 		return DeviceDetail{}, ErrForbidden
 	}
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return DeviceDetail{}, ErrNotFound
 	}
 	d, err := s.store.GetDevice(ctx, id)
@@ -572,7 +556,7 @@ func (s *Service) ListFindings(ctx context.Context, p Principal, f FindingFilter
 	if f.Kind == "" && !p.canViewManagement() {
 		f.ExcludeKinds = ManagementFindingKinds
 	}
-	if f.DeviceID != "" && !validUUID(f.DeviceID) {
+	if f.DeviceID != "" && !uuidcheck.Valid(f.DeviceID) {
 		return FindingResult{Items: []Finding{}}, nil
 	}
 	f.Page = f.Page.Normalize()

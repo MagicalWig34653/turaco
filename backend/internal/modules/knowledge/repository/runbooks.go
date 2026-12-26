@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/knowledge/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var _ application.RunbookStore = (*Repository)(nil)
@@ -42,7 +43,7 @@ func (r *Repository) InsertRunbookTx(ctx context.Context, tx pgx.Tx, rb applicat
 }
 
 func (r *Repository) LockRunbookTx(ctx context.Context, tx pgx.Tx, id string) (application.Runbook, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Runbook{}, application.ErrNotFound
 	}
 	rb, err := scanRunbook(tx.QueryRow(ctx, `SELECT `+runbookCols+` FROM knowledge.runbooks WHERE id = $1::uuid FOR UPDATE`, id))
@@ -70,7 +71,7 @@ func (r *Repository) UpdateRunbookTx(ctx context.Context, tx pgx.Tx, rb applicat
 }
 
 func (r *Repository) GetRunbook(ctx context.Context, id string) (application.Runbook, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Runbook{}, application.ErrNotFound
 	}
 	rb, err := scanRunbook(r.pool.QueryRow(ctx, `SELECT `+runbookCols+` FROM knowledge.runbooks WHERE id = $1::uuid`, id))
@@ -91,7 +92,7 @@ func (r *Repository) ListRunbooks(ctx context.Context, activeOnly bool, page app
 		cond = "active"
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.RunbookResult{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -155,7 +156,7 @@ func (r *Repository) InsertExecutionTx(ctx context.Context, tx pgx.Tx, e applica
 }
 
 func (r *Repository) LockExecutionTx(ctx context.Context, tx pgx.Tx, id string) (application.Execution, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Execution{}, application.ErrNotFound
 	}
 	e, err := scanExecution(tx.QueryRow(ctx, `SELECT `+execCols+` FROM knowledge.runbook_executions e WHERE e.id = $1::uuid FOR UPDATE OF e`, id))
@@ -203,7 +204,7 @@ func (r *Repository) ExecutionTasksTx(ctx context.Context, tx pgx.Tx, executionI
 }
 
 func (r *Repository) ExecutionOfTaskTx(ctx context.Context, tx pgx.Tx, taskID string) (string, error) {
-	if !validUUID(taskID) {
+	if !uuidcheck.Valid(taskID) {
 		return "", nil
 	}
 	var id string
@@ -218,7 +219,7 @@ func (r *Repository) ExecutionOfTaskTx(ctx context.Context, tx pgx.Tx, taskID st
 }
 
 func (r *Repository) GetExecution(ctx context.Context, id string) (application.Execution, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Execution{}, application.ErrNotFound
 	}
 	e, err := scanExecution(r.pool.QueryRow(ctx, `SELECT `+execCols+` FROM knowledge.runbook_executions e WHERE e.id = $1::uuid`, id))
@@ -239,14 +240,14 @@ func (r *Repository) ListExecutions(ctx context.Context, runbookID, contextID st
 		if f.v == "" {
 			continue
 		}
-		if !validUUID(f.v) {
+		if !uuidcheck.Valid(f.v) {
 			return application.ExecutionResult{Items: []application.Execution{}}, nil
 		}
 		args = append(args, f.v)
 		cond += fmt.Sprintf(" AND %s = $%d::uuid", f.c, len(args))
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.ExecutionResult{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)

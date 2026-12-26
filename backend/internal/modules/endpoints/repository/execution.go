@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/endpoints/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Deployment execution (F9 G3): ring runs, targets, attempts. All statements are explicit SQL; the set-based
@@ -383,7 +384,7 @@ func (r *Repository) ListTargets(ctx context.Context, ringRunID string, f applic
 		conds += fmt.Sprintf(" AND t.state = $%d", len(args))
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.TargetResult{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -472,7 +473,7 @@ func (r *Repository) ListAttempts(ctx context.Context, deploymentID string, page
 	args := []any{deploymentID}
 	conds := "deployment_id = $1::uuid"
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.AttemptResult{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)

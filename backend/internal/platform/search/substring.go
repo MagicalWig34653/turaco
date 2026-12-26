@@ -4,6 +4,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
 )
 
 // FoldSQL is the SQL function (migration 000088) that folds a column the way FoldWord folds a search word. A trigram
@@ -27,7 +29,7 @@ func SubstringPatterns(text string) []string {
 	words := strings.FieldsFunc(text, func(r rune) bool { return unicode.IsSpace(r) || r == '-' || r == '/' })
 	var long, short []string
 	for _, w := range words {
-		p := "%" + likeEscape(FoldWord(w)) + "%"
+		p := "%" + database.EscapeLike(FoldWord(w)) + "%"
 		if utf8.RuneCountInString(w) >= 3 {
 			long = append(long, p)
 		} else {
@@ -42,8 +44,4 @@ func SubstringPatterns(text string) []string {
 		out = out[:maxSubstringWords]
 	}
 	return out
-}
-
-func likeEscape(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }

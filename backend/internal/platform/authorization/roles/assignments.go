@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // AssignInput identifies the role and subject of a new assignment.
@@ -87,17 +88,17 @@ func (s *Service) AssignRole(ctx context.Context, actor audit.Actor, correlation
 	if err := validateActor(actor, correlationID); err != nil {
 		return Assignment{}, err
 	}
-	if !uuidPattern.MatchString(in.RoleID) {
+	if !uuidcheck.Valid(in.RoleID) {
 		return Assignment{}, invalid("roleId must be a UUID")
 	}
 	if in.SubjectType != SubjectUser && in.SubjectType != SubjectDirectoryGroup {
 		return Assignment{}, invalid("subjectType must be user or directory_group")
 	}
-	if !uuidPattern.MatchString(in.SubjectID) {
+	if !uuidcheck.Valid(in.SubjectID) {
 		return Assignment{}, invalid("subjectId must be a UUID")
 	}
 	scopeLoc := strings.ToLower(in.ScopeLocationID)
-	if scopeLoc != "" && !uuidPattern.MatchString(scopeLoc) {
+	if scopeLoc != "" && !uuidcheck.Valid(scopeLoc) {
 		return Assignment{}, invalid("scopeLocationId must be a UUID")
 	}
 	now := s.now().UTC()
@@ -317,7 +318,7 @@ func (s *Service) RevokeAssignment(ctx context.Context, actor audit.Actor, corre
 	if err := validateActor(actor, correlationID); err != nil {
 		return Assignment{}, outcome, err
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Assignment{}, outcome, ErrNotFound
 	}
 	var out Assignment
@@ -414,7 +415,7 @@ func (s *Service) ListAssignments(ctx context.Context, f AssignmentFilter) (Assi
 		conds = append(conds, fmt.Sprintf(cond, len(args)))
 	}
 	if f.RoleID != "" {
-		if !uuidPattern.MatchString(f.RoleID) {
+		if !uuidcheck.Valid(f.RoleID) {
 			return AssignmentPage{}, invalid("roleId must be a UUID")
 		}
 		add("a.role_id = $%d", f.RoleID)
@@ -426,7 +427,7 @@ func (s *Service) ListAssignments(ctx context.Context, f AssignmentFilter) (Assi
 		add("a.subject_type = $%d", f.SubjectType)
 	}
 	if f.SubjectID != "" {
-		if !uuidPattern.MatchString(f.SubjectID) {
+		if !uuidcheck.Valid(f.SubjectID) {
 			return AssignmentPage{}, invalid("subjectId must be a UUID")
 		}
 		add("a.subject_id = $%d", f.SubjectID)
@@ -438,7 +439,7 @@ func (s *Service) ListAssignments(ctx context.Context, f AssignmentFilter) (Assi
 		add("a.scope = $%d", f.Scope)
 	}
 	if f.ScopeLocationID != "" {
-		if !uuidPattern.MatchString(f.ScopeLocationID) {
+		if !uuidcheck.Valid(f.ScopeLocationID) {
 			return AssignmentPage{}, invalid("scopeLocationId must be a UUID")
 		}
 		add("a.scope_location_id = $%d::uuid", f.ScopeLocationID)
@@ -448,7 +449,7 @@ func (s *Service) ListAssignments(ctx context.Context, f AssignmentFilter) (Assi
 		conds = append(conds, "a.revoked_at IS NULL", "(a.expires_at IS NULL OR a.expires_at > now())")
 	}
 	if page.Cursor != "" {
-		if !uuidPattern.MatchString(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return AssignmentPage{}, ErrInvalidCursor
 		}
 		add("a.id < $%d", page.Cursor)

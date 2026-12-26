@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/views"
 )
 
@@ -72,10 +72,6 @@ var (
 	// ErrAnchorInvalid means a placement anchor is not a card of the column.
 	ErrAnchorInvalid = errors.New("tasks: placement anchor is not a card of the column")
 )
-
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
-func isUUID(s string) bool { return uuidPattern.MatchString(s) }
 
 // Column is one Board column.
 type Column struct {
@@ -522,7 +518,7 @@ func (b *Boards) List(ctx context.Context, vc views.Caller, p Principal, cursor 
 	if err := b.canUseTasks(p); err != nil {
 		return BoardPage{}, err
 	}
-	if cursor != "" && !isUUID(cursor) {
+	if cursor != "" && !uuidcheck.Valid(cursor) {
 		return BoardPage{}, invalid("the cursor is invalid")
 	}
 	if limit <= 0 {

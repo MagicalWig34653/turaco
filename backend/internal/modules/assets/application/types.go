@@ -13,6 +13,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/authorization"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 )
 
 // Asset lifecycle statuses (docs/domain/state-machines.md).
@@ -45,12 +46,11 @@ const (
 )
 
 const (
-	DefaultLimit = 50
-	MaxLimit     = 200
-	maxText      = 2000
-	maxNote      = 500
-	maxSerial    = 100
-	maxTag       = 50
+	MaxLimit  = paging.MaxLimit
+	maxText   = 2000
+	maxNote   = 500
+	maxSerial = 100
+	maxTag    = 50
 )
 
 // Asset is an individually tracked instance of a Product.
@@ -172,20 +172,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is keyset pagination over the UUIDv7 primary key (ascending).
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page; NextCursor is empty on the last page.
 type Result struct {

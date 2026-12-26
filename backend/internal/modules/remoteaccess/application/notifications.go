@@ -11,6 +11,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/notifications"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // NotificationCategories are the categories Remote Access creates: remoteaccess.session_started tells the
@@ -55,7 +56,7 @@ func (n *Notifications) OnSessionLaunched(ctx context.Context, tx pgx.Tx, ev eve
 	if err := json.Unmarshal(ev.Payload, &p); err != nil {
 		return events.Permanent(fmt.Errorf("decode %s payload: %w", ev.EventType, err))
 	}
-	if !uuidPattern.MatchString(p.SessionID) || !uuidPattern.MatchString(p.DeviceID) || !uuidPattern.MatchString(p.TicketID) {
+	if !uuidcheck.Valid(p.SessionID) || !uuidcheck.Valid(p.DeviceID) || !uuidcheck.Valid(p.TicketID) {
 		return events.Permanent(fmt.Errorf("invalid session, device or ticket id in %s", ev.EventType))
 	}
 	var candidates []string

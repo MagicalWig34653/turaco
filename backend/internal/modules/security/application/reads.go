@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Reads need security.view, security.manage or security.accept_risk; anyone else gets ErrForbidden.
@@ -57,7 +59,7 @@ func (s *Service) GetAdvisory(ctx context.Context, p Principal, id string) (Advi
 	if !p.reads() {
 		return AdvisoryDetail{}, ErrForbidden
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return AdvisoryDetail{}, ErrNotFound
 	}
 	a, err := s.store.GetAdvisory(ctx, strings.ToLower(id))
@@ -80,7 +82,7 @@ func (s *Service) AdvisoryTransitions(ctx context.Context, p Principal, id strin
 	if !p.reads() {
 		return Result[Transition]{}, ErrForbidden
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Result[Transition]{}, ErrNotFound
 	}
 	a, err := s.store.GetAdvisory(ctx, strings.ToLower(id))
@@ -95,7 +97,7 @@ func (s *Service) Summary(ctx context.Context, p Principal, id string) (Summary,
 	if !p.reads() {
 		return Summary{}, ErrForbidden
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Summary{}, ErrNotFound
 	}
 	a, err := s.store.GetAdvisory(ctx, strings.ToLower(id))
@@ -118,7 +120,7 @@ func (s *Service) ListFindings(ctx context.Context, p Principal, f FindingFilter
 		return Result[FindingView]{}, invalid("confidence must be one of %s", strings.Join(Confidences, ", "))
 	}
 	if f.AdvisoryID != "" {
-		if !uuidPattern.MatchString(f.AdvisoryID) {
+		if !uuidcheck.Valid(f.AdvisoryID) {
 			return Result[FindingView]{}, ErrNotFound
 		}
 		a, err := s.store.GetAdvisory(ctx, strings.ToLower(f.AdvisoryID))
@@ -144,7 +146,7 @@ func (s *Service) GetFinding(ctx context.Context, p Principal, id string) (Findi
 	if !p.reads() {
 		return FindingView{}, ErrForbidden
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return FindingView{}, ErrNotFound
 	}
 	f, err := s.store.GetFinding(ctx, strings.ToLower(id))
@@ -163,7 +165,7 @@ func (s *Service) FindingTransitions(ctx context.Context, p Principal, id string
 	if !p.reads() {
 		return Result[Transition]{}, ErrForbidden
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Result[Transition]{}, ErrNotFound
 	}
 	f, err := s.store.GetFinding(ctx, strings.ToLower(id))

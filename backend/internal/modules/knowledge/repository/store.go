@@ -13,6 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/knowledge/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores articles.
@@ -45,7 +47,7 @@ func (r *Repository) InsertTx(ctx context.Context, tx pgx.Tx, a application.Arti
 }
 
 func (r *Repository) LockTx(ctx context.Context, tx pgx.Tx, id string) (application.Article, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Article{}, application.ErrNotFound
 	}
 	a, err := scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM knowledge.articles WHERE id = $1::uuid FOR UPDATE`, id))
@@ -70,7 +72,7 @@ func (r *Repository) UpdateTx(ctx context.Context, tx pgx.Tx, a application.Arti
 }
 
 func (r *Repository) Get(ctx context.Context, id string) (application.Article, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Article{}, application.ErrNotFound
 	}
 	a, err := scan(r.pool.QueryRow(ctx, `SELECT `+columns+` FROM knowledge.articles WHERE id = $1::uuid`, id))
@@ -107,7 +109,7 @@ func (r *Repository) List(ctx context.Context, q application.Query) (application
 		conds = append(conds, "(search @@ "+tsq+substringMatch(q.Text, q.Any, &args)+")")
 		order = fmt.Sprintf("ts_rank(search, %s) DESC, id DESC", tsq)
 	} else if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -153,7 +155,7 @@ func substringMatch(text string, any bool, args *[]any) string {
 		if utf8.RuneCountInString(w) < 3 || len(parts) == maxWords {
 			continue
 		}
-		*args = append(*args, "%"+likeEscape(foldGerman(w))+"%")
+		*args = append(*args, "%"+database.EscapeLike(foldGerman(w))+"%")
 		n := len(*args)
 		parts = append(parts, fmt.Sprintf(`(%[2]s(title) ILIKE $%[1]d ESCAPE '\' OR %[2]s(summary) ILIKE $%[1]d ESCAPE '\' OR %[2]s(body) ILIKE $%[1]d ESCAPE '\' OR %[2]s(reference) ILIKE $%[1]d ESCAPE '\')`, n, foldSQL))
 	}
@@ -173,25 +175,4 @@ const foldSQL = "knowledge.fold_de"
 // foldGerman lower-cases a word and replaces German umlauts and the sharp s by their base letters.
 func foldGerman(w string) string {
 	return strings.NewReplacer("ä", "a", "ö", "o", "ü", "u", "ß", "ss").Replace(strings.ToLower(w))
-}
-
-func likeEscape(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
 }

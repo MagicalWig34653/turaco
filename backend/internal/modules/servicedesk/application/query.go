@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Ticket list query (ADR-0033). The catalog below is the only place that
@@ -250,7 +251,7 @@ func (s *Service) queryScoped(ctx context.Context, p Principal, req query.Reques
 	if p.UserID == "" {
 		return query.Page[Ticket]{}, ErrForbidden
 	}
-	if inQueue != "" && !uuidPattern.MatchString(inQueue) {
+	if inQueue != "" && !uuidcheck.Valid(inQueue) {
 		return query.Page[Ticket]{}, invalid("queue must be a Queue id")
 	}
 	qs, ok := s.store.(QueryStore)

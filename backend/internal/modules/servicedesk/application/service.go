@@ -17,6 +17,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Service performs Service Desk operations. Audit actions: servicedesk.ticket.created,
@@ -830,7 +831,7 @@ func (s *Service) InternalNoteTarget(ctx context.Context, p Principal, id string
 // without a second effect, audit entry or event. A changed Ticket fails with ErrVersionConflict; the note is never
 // silently rebased. It is the operation an executed AI Proposal calls, as the confirming User.
 func (s *Service) AddInternalNoteOnce(ctx context.Context, c Caller, p Principal, id, body string, expectedVersion int, key string) (Comment, error) {
-	if !uuidPattern.MatchString(strings.ToLower(key)) {
+	if !uuidcheck.Valid(strings.ToLower(key)) {
 		return Comment{}, invalid("idempotency key must be a UUID")
 	}
 	return s.addComment(ctx, c, p, id, body, true, nil, commentGuard{expectedVersion: &expectedVersion, key: strings.ToLower(key)})
@@ -839,7 +840,7 @@ func (s *Service) AddInternalNoteOnce(ctx context.Context, c Caller, p Principal
 // ReplayInternalNote finds a note already committed by this User for this Ticket and idempotency key.
 // It does not recheck current Ticket access or status: it only reports the outcome of an earlier authorized write.
 func (s *Service) ReplayInternalNote(ctx context.Context, userID, ticketID, key string) (Comment, bool, error) {
-	if !uuidPattern.MatchString(strings.ToLower(key)) || !uuidPattern.MatchString(strings.ToLower(ticketID)) {
+	if !uuidcheck.Valid(strings.ToLower(key)) || !uuidcheck.Valid(strings.ToLower(ticketID)) {
 		return Comment{}, false, invalid("idempotency key and ticket id must be UUIDs")
 	}
 	cm, found, err := s.store.CommentByKey(ctx, strings.ToLower(key))
@@ -968,7 +969,7 @@ func cleanMentions(ids []string, internal bool) ([]string, error) {
 	out := make([]string, 0, len(ids))
 	for _, id := range ids {
 		id = strings.ToLower(strings.TrimSpace(id))
-		if !uuidPattern.MatchString(id) {
+		if !uuidcheck.Valid(id) {
 			return nil, invalid("mentionedUserIds must be user ids")
 		}
 		if !slices.Contains(out, id) {
@@ -1019,7 +1020,7 @@ func (s *Service) SetLocation(ctx context.Context, c Caller, p Principal, id str
 	var loc *string
 	if locationID != nil {
 		l := strings.ToLower(strings.TrimSpace(*locationID))
-		if !uuidPattern.MatchString(l) {
+		if !uuidcheck.Valid(l) {
 			return Ticket{}, invalid("locationId must be a location id")
 		}
 		ld, ok := s.dir.(interface {
@@ -1112,7 +1113,7 @@ func (s *Service) SetDevice(ctx context.Context, c Caller, p Principal, id strin
 	var snap map[string]any
 	if assetID != nil {
 		a := strings.ToLower(strings.TrimSpace(*assetID))
-		if !uuidPattern.MatchString(a) {
+		if !uuidcheck.Valid(a) {
 			return Ticket{}, invalid("assetId must be an asset id")
 		}
 		if !p.AssetsView {
@@ -1192,7 +1193,7 @@ func (s *Service) MoveToQueue(ctx context.Context, c Caller, p Principal, id str
 		return Ticket{}, invalid("reason must be one of %s", strings.Join(MoveReasons, ", "))
 	}
 	target := strings.ToLower(targetQueueID)
-	if !uuidPattern.MatchString(target) {
+	if !uuidcheck.Valid(target) {
 		return Ticket{}, ErrQueueNotPermitted
 	}
 	m, err := s.memberships(ctx, p.UserID)
@@ -1464,7 +1465,7 @@ func (s *Service) List(ctx context.Context, p Principal, all bool, f Filter) (Re
 	// An id that is none matches nothing. Employees' routing parameters are ignored, so they are not looked at.
 	if a.anyViewT() {
 		for _, id := range []string{f.AssigneeID, f.QueueID} {
-			if id != "" && !uuidPattern.MatchString(id) {
+			if id != "" && !uuidcheck.Valid(id) {
 				return Result{Items: []Ticket{}}, nil
 			}
 		}
@@ -1472,7 +1473,7 @@ func (s *Service) List(ctx context.Context, p Principal, all bool, f Filter) (Re
 	page := f.Page.Normalize()
 	keyset := &query.Keyset{Keys: []query.Key{{Expr: "t.id", Cast: "uuid", Desc: true}}, Limit: page.Limit}
 	if page.Cursor != "" {
-		if !uuidPattern.MatchString(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return Result{}, ErrInvalidCursor
 		}
 		keyset.After = []string{page.Cursor}

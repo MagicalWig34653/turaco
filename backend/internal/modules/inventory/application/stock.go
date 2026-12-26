@@ -3,9 +3,10 @@ package application
 import (
 	"context"
 	"fmt"
-	"regexp"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // StockMove describes a movement of one Product at one Storage Location.
@@ -50,12 +51,10 @@ func (s *Service) stockProduct(ctx context.Context, id string, adding bool) erro
 	return nil
 }
 
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
 // checkIDs refuses ids that are not UUIDs before they reach SQL casts.
 func checkIDs(ids ...string) error {
 	for _, id := range ids {
-		if !uuidPattern.MatchString(id) {
+		if !uuidcheck.Valid(id) {
 			return invalid("ids must be UUIDs")
 		}
 	}

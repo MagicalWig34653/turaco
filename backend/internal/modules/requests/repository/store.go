@@ -14,6 +14,7 @@ import (
 	catalogpublic "github.com/MagicalWig34653/turaco/backend/internal/modules/catalog/public"
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/requests/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/search"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 type Repository struct{ pool *pgxpool.Pool }
@@ -43,23 +44,6 @@ func scan(row pgx.Row) (application.Request, error) {
 		return application.Request{}, fmt.Errorf("decode answers of %s: %w", r.Reference, err)
 	}
 	return r, nil
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
 }
 
 func (r *Repository) InTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
@@ -93,7 +77,7 @@ func (r *Repository) AddReferencesTx(ctx context.Context, tx pgx.Tx, requestID s
 }
 
 func (r *Repository) LockTx(ctx context.Context, tx pgx.Tx, id string) (application.Request, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Request{}, application.ErrNotFound
 	}
 	out, err := scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM requests.service_requests WHERE id = $1::uuid FOR UPDATE`, id))
@@ -147,7 +131,7 @@ func (r *Repository) TasksTx(ctx context.Context, tx pgx.Tx, requestID string) (
 }
 
 func (r *Repository) Tasks(ctx context.Context, requestID string) ([]application.RequestTask, error) {
-	if !validUUID(requestID) {
+	if !uuidcheck.Valid(requestID) {
 		return []application.RequestTask{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT task_id::text, template_index, mandatory FROM requests.request_tasks WHERE request_id = $1::uuid ORDER BY template_index, task_id`, requestID)
@@ -158,7 +142,7 @@ func (r *Repository) Tasks(ctx context.Context, requestID string) ([]application
 }
 
 func (r *Repository) RequestOfTaskTx(ctx context.Context, tx pgx.Tx, taskID string) (string, error) {
-	if !validUUID(taskID) {
+	if !uuidcheck.Valid(taskID) {
 		return "", nil
 	}
 	var id string
@@ -173,7 +157,7 @@ func (r *Repository) RequestOfTaskTx(ctx context.Context, tx pgx.Tx, taskID stri
 }
 
 func (r *Repository) Get(ctx context.Context, id string) (application.Request, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Request{}, application.ErrNotFound
 	}
 	out, err := scan(r.pool.QueryRow(ctx, `SELECT `+columns+` FROM requests.service_requests WHERE id = $1::uuid`, id))
@@ -187,7 +171,7 @@ func (r *Repository) Get(ctx context.Context, id string) (application.Request, e
 }
 
 func (r *Repository) References(ctx context.Context, requestID string) ([]catalogpublic.Reference, error) {
-	if !validUUID(requestID) {
+	if !uuidcheck.Valid(requestID) {
 		return []catalogpublic.Reference{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT field_key, ref_type, ref_id::text FROM requests.request_references WHERE request_id = $1::uuid ORDER BY field_key`, requestID)
@@ -215,7 +199,7 @@ func (r *Repository) List(ctx context.Context, q application.ListQuery) (applica
 		conds = append(conds, strings.ReplaceAll(cond, "?", fmt.Sprintf("$%d", len(args))))
 	}
 	if !q.All {
-		if !validUUID(q.UserID) {
+		if !uuidcheck.Valid(q.UserID) {
 			return application.Result{Items: []application.Request{}}, nil
 		}
 		add("(requester_user_id = ?::uuid OR requested_for_user_id = ?::uuid)", q.UserID)
@@ -230,7 +214,7 @@ func (r *Repository) List(ctx context.Context, q application.ListQuery) (applica
 		conds = append(conds, fmt.Sprintf(`(%[2]s(reference) ILIKE $%[1]d ESCAPE '\' OR %[2]s(catalog_item_title) ILIKE $%[1]d ESCAPE '\')`, n, search.FoldSQL))
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result{}, application.ErrInvalidCursor
 		}
 		add("id < ?::uuid", page.Cursor)

@@ -13,6 +13,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/integrations/advisories"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // CriterionInput describes affected software: a Software Product by id, or a product name (with an
@@ -89,7 +90,7 @@ func cleanCriteria(in []CriterionInput) ([]Criterion, error) {
 		var cr Criterion
 		cr.Position = i
 		if id := strings.TrimSpace(c.SoftwareProductID); id != "" {
-			if !uuidPattern.MatchString(id) {
+			if !uuidcheck.Valid(id) {
 				return nil, invalid("criteria[%d].softwareProductId must be a UUID", i)
 			}
 			id = strings.ToLower(id)
@@ -759,7 +760,7 @@ func (s *Service) NormalizeCriteria(ctx context.Context, c Caller, p Principal, 
 	if err != nil {
 		return Advisory{}, nil, 0, err
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Advisory{}, nil, 0, ErrNotFound
 	}
 	id = strings.ToLower(id)
@@ -914,7 +915,7 @@ func (s *Service) AssignAdvisoryOwner(ctx context.Context, c Caller, p Principal
 		return Advisory{}, err
 	}
 	if ownerID != nil {
-		if !uuidPattern.MatchString(*ownerID) {
+		if !uuidcheck.Valid(*ownerID) {
 			return Advisory{}, invalid("ownerUserId must be a user id")
 		}
 		normalized := strings.ToLower(*ownerID)

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // A scheduled callback is an ordinary Task of the Tasks module whose context is the Ticket (context type
@@ -77,7 +78,7 @@ func (s *Service) ScheduleCallback(ctx context.Context, c Caller, p Principal, i
 	if assigneeID == "" {
 		assigneeID = p.UserID
 	}
-	if !uuidPattern.MatchString(assigneeID) {
+	if !uuidcheck.Valid(assigneeID) {
 		return Callback{}, invalid("assigneeId must be a user id")
 	}
 	m, err := s.memberships(ctx, p.UserID)

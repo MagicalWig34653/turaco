@@ -6,6 +6,8 @@ import (
 	"slices"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Location moves are access-relevant (ADR-0040, F16 design L10, slice L-C). Organization owns the Location tree and
@@ -24,7 +26,7 @@ const maxAffectedLocations = 10000
 func (g *Guards) ScopedAssignmentsAffectedBy(ctx context.Context, tx pgx.Tx, locationIDs []string) (int, error) {
 	ids := make([]string, 0, len(locationIDs))
 	for _, id := range locationIDs {
-		if uuidPattern.MatchString(id) && !slices.Contains(ids, id) {
+		if uuidcheck.Valid(id) && !slices.Contains(ids, id) {
 			ids = append(ids, id)
 		}
 	}
