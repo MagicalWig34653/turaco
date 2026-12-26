@@ -26,4 +26,30 @@ ADRs in [decisions/](decisions/README.md); this file never replaces or duplicate
 
 - Decision: one function each in `backend/internal/platform`: `uuidcheck.Valid`, `paging.Page.Normalize`, `database.EscapeLike`; HTTP list parameters go through `httpx.ParsePage`. Modules keep their own error codes and their `Page` name as an alias.
 - Reason: dozens of identical copies (card 02CC469B).
-- Kept differences, on purpose: `uuidcheck.ValidLower` (organization CSV import, Entra ids) rejects upper case; the audit reader rejects a negative limit instead of defaulting it; relationships (100/500), the work item feed (max 100), search, saved views and task boards keep their own limit rules.
+- Kept differences, on purpose. Behavior is unchanged; anything not listed uses the shared rule.
+
+UUID rules that differ from `uuidcheck.Valid` (all under `backend/internal`):
+
+| Where | Rule |
+|---|---|
+| `uuidcheck.ValidLower`: sponsor list caller id (`organization/application/external_parties.go`), keyset cursor id (`platform/query/keyset.go`) | upper case is rejected |
+| `uuidcheck.ValidLower` after lower-casing: CSV import, sponsor and person ids in `organization`, Entra ids (also `integrations/entra`), query engine filter values | either case is accepted, the stored or compared value is lower case |
+| `uuid.Parse` in `platform/attachments/service.go` (owner and attachment id) | also accepts no hyphens, `urn:uuid:` and braces |
+| `parseID` in `organization/repository` (length 36, then `pgtype.UUID.Scan`) | does not check which characters separate the groups |
+| `parseUUID` in `integrations/ldap` | trims spaces first and returns lower case |
+| Length of 36 only: location id (`tasks`), runbook step team (`knowledge`), outbox event id (`servicedesk`), subject, context and origin ids (`approvals`, `procurement`, `inventory`) | characters are not checked here |
+| Search inside text (`platform/ai`), ring group name prefix (`integrations/intune`) | not a whole-value check |
+
+Page size rules that differ from `paging.Page.Normalize` (default 50, maximum 200):
+
+| Where | Rule |
+|---|---|
+| Audit list | a negative limit is rejected, not defaulted |
+| Audit count | the caller must give a positive limit |
+| Initiative items (`planning`) | default 100, maximum 200 |
+| Task board cards | default 50, capped by the board's own `MaxCardsPerColumn` |
+| Query engine and saved view lists | maximum 100 |
+| Work item feed | maximum 100, a larger limit is rejected |
+| Search | per source: default 5, maximum 10 |
+| Relationships | default 100, maximum 500 |
+| Lookups, batch jobs and provider calls | own constants next to the query |

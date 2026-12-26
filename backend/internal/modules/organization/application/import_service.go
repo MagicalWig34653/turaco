@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
+
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
@@ -91,12 +93,7 @@ func (i *Imports) Rows(ctx context.Context, c Caller, id string, f RowFilter) ([
 	default:
 		return nil, "", invalid("action must be create, update, unchanged or reject")
 	}
-	if f.Limit <= 0 {
-		f.Limit = 50
-	}
-	if f.Limit > 200 {
-		f.Limit = 200
-	}
+	f.Limit = paging.Page{Limit: f.Limit}.Normalize().Limit
 	return i.store.ListBatchRows(ctx, c, id, f)
 }
 
