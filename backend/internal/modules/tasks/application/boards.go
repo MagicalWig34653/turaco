@@ -9,6 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
+
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
@@ -521,10 +523,7 @@ func (b *Boards) List(ctx context.Context, vc views.Caller, p Principal, cursor 
 	if cursor != "" && !uuidcheck.Valid(cursor) {
 		return BoardPage{}, invalid("the cursor is invalid")
 	}
-	if limit <= 0 {
-		limit = DefaultLimit
-	}
-	limit = min(limit, MaxLimit)
+	limit = paging.Page{Limit: limit}.Normalize().Limit
 	a, err := b.svc.access(ctx, p)
 	if err != nil {
 		return BoardPage{}, err

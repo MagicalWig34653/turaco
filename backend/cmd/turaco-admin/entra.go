@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 
 	orgpublic "github.com/MagicalWig34653/turaco/backend/internal/modules/organization/public"
 	orgrepo "github.com/MagicalWig34653/turaco/backend/internal/modules/organization/repository"
 )
-
-var entraGUIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 type entraArgs struct {
 	user, tenant, object string
@@ -32,7 +31,7 @@ func runEntra(ctx context.Context, e env, command string, args []string) error {
 		subject := strings.ToLower(a.object)
 		if command == "link" {
 			userID := a.user
-			if !entraGUIDPattern.MatchString(userID) {
+			if !uuidcheck.Valid(userID) {
 				subjects := orgpublic.NewAuthorizationSubjects(repo)
 				id, found, err := subjects.FindUser(ctx, a.user)
 				if err != nil {
@@ -74,7 +73,7 @@ func parseEntraArgs(command string, args []string) (entraArgs, error) {
 		return a, fmt.Errorf("%w: unexpected argument %q", errUsage, fs.Arg(0))
 	case command == "link" && a.user == "":
 		return a, fmt.Errorf("%w: --user is required", errUsage)
-	case !entraGUIDPattern.MatchString(a.tenant) || !entraGUIDPattern.MatchString(a.object):
+	case !uuidcheck.Valid(a.tenant) || !uuidcheck.Valid(a.object):
 		return a, fmt.Errorf("%w: --tenant and --object must be GUIDs (copy them from the Entra portal)", errUsage)
 	}
 	return a, nil
