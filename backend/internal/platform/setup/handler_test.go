@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/authentication"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/database/dbtest"
 )
 
@@ -59,18 +60,6 @@ func (g *fakeGranter) Grant(ctx context.Context, in Grant) (Result, error) {
 	return Result{UserID: "u", AssignmentID: "a"}, nil
 }
 
-type countingLimiter struct {
-	mu    sync.Mutex
-	count map[string]int
-}
-
-func (l *countingLimiter) Reserve(_ context.Context, key string, limit int) (bool, time.Duration, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.count[key]++
-	return l.count[key] <= limit, time.Minute, nil
-}
-
 func newHandler(t *testing.T, g *fakeGranter) (*Handler, *Store, http.Handler) {
 	t.Helper()
 	pool := dbtest.Pool(t)
@@ -79,9 +68,17 @@ func newHandler(t *testing.T, g *fakeGranter) (*Handler, *Store, http.Handler) {
 	if _, err := pool.Exec(ctx, `UPDATE platform.setup_tokens SET used_at = now() WHERE used_at IS NULL`); err != nil {
 		t.Fatal(err)
 	}
+	// The real sign-in throttle: the table refuses counter keys outside its namespaces.
+	resetCounters := func() {
+		if _, err := pool.Exec(ctx, `DELETE FROM platform.auth_throttle WHERE key LIKE '%192.0.2.%'`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resetCounters()
+	t.Cleanup(resetCounters)
 	st := NewStore(pool)
 	g.pool = pool
-	h := &Handler{Store: st, Granter: g, Limiter: &countingLimiter{count: map[string]int{}}, AllowedTenants: []string{"22222222-2222-2222-2222-222222222222"}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	h := &Handler{Store: st, Granter: g, Limiter: authentication.NewThrottle(pool, authentication.ThrottleConfig{}, nil), AllowedTenants: []string{"22222222-2222-2222-2222-222222222222"}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	mux := http.NewServeMux()
 	h.Register(mux)
 	t.Cleanup(func() {
@@ -231,15 +228,20 @@ func TestConcurrentAttemptsGrantOnce(t *testing.T) {
 
 func TestRateLimit(t *testing.T) {
 	g := &fakeGranter{}
-	_, _, mux := newHandler(t, g)
-	var limited bool
-	for i := 0; i < clientAttemptLimit+2; i++ {
-		if post(mux, `{"token":"x","user":"a"}`).Code == http.StatusTooManyRequests {
-			limited = true
+	h, _, mux := newHandler(t, g)
+	for i := 1; i <= clientAttemptLimit; i++ {
+		if w := post(mux, `{"token":"x","user":"a"}`); w.Code != http.StatusForbidden {
+			t.Fatalf("attempt %d: %d %s", i, w.Code, w.Body.String())
 		}
 	}
-	if !limited {
-		t.Fatal("no 429 after the client limit")
+	w := post(mux, `{"token":"x","user":"a"}`)
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
+		t.Fatalf("above the limit: %d, Retry-After %q", w.Code, w.Header().Get("Retry-After"))
+	}
+	// Setup attempts do not use up the sign-in attempts of the same address.
+	ok, _, err := h.Limiter.Reserve(context.Background(), authentication.ClientKey("192.0.2.1"), 1)
+	if err != nil || !ok {
+		t.Fatalf("sign-in counter after setup attempts: %v, %v", ok, err)
 	}
 }
 
