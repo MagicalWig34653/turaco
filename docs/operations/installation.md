@@ -123,7 +123,7 @@ Email (optional): `SMTP_HOST`, `SMTP_FROM`, `SMTP_SECURITY` (`starttls` default 
 
 Microsoft Teams channel posts (optional): `TEAMS_CHANNEL_DESTINATIONS_FILE` (a secret file mapping destination keys to Workflows webhook URLs), read-only in the worker and the API; then switch on the module Microsoft Teams and add routes. See [Teams channel posts](../integrations/teams-email.md#teams-channel-posts-t-a).
 
-Optional module gates and flags such as `PRESENCE_ENABLED`, `AI_ENABLED`, `AI_MCP_ENABLED`, `REMOTE_ACCESS_PROVIDERS`, `ADVISORY_SYNC` and `AUDIT_RETENTION_DAYS` are explained in the configuration reference and in [Getting started as an administrator](administrator-getting-started.md#3-modules). Settings that both processes read must have the same value on API and worker; the reference states which.
+Optional module gates and flags such as `PRESENCE_ENABLED`, `AI_ENABLED`, `AI_MCP_ENABLED`, `REMOTE_ACCESS_PROVIDERS`, `ADVISORY_SYNC`, `AUDIT_RETENTION_DAYS`, `OUTBOX_RETENTION_DAYS` and `NOTIFICATION_RETENTION_DAYS` are explained in the configuration reference and in [Getting started as an administrator](administrator-getting-started.md#3-modules). Settings that both processes read must have the same value on API and worker; the reference states which.
 
 Do not enable `INTUNE_SYNC`, `AUTOTASK_SYNC`, `SOFTWARE_PROVIDER_SYNC` or `SOFTWARE_DEPLOY_WRITE` expecting live integrations: the Intune Graph, Autotask REST and software provider clients are not implemented, and with the switch on runs report "not configured" or fail permanently ([current status](../product/current-status.md)).
 
@@ -377,6 +377,7 @@ Compatibility of old binaries with a newer schema during a rolling upgrade is **
 - [ ] Few platform administrators; local accounts are not used for high-risk work (they cannot hold high-risk permissions).
 - [ ] Optional modules the organization does not need stay off (Administration > Modules).
 - [ ] `AUDIT_RETENTION_DAYS` (0 or at least 365) matches legal requirements; the audit export permission is restricted.
+- [ ] `OUTBOX_RETENTION_DAYS` and `NOTIFICATION_RETENTION_DAYS` (default 90 days, 0 keeps everything) suit the organization; on an existing installation the first run deletes older processed events and read notifications.
 - [ ] Processes run as an unprivileged user (systemd hardening above, or the images' `app` user); the host receives OS updates.
 - [ ] Backups are encrypted, stored off-host and restore-tested.
 - [ ] Container images are pinned by digest ([Release](release.md), [supply chain](../security/supply-chain.md)).
