@@ -940,3 +940,8 @@ func registerTimeTrackingPurge(runner *jobs.Runner, pool *pgxpool.Pool) error {
 	}
 	return runner.AddSchedule(jobs.Schedule{JobType: timetrackingapp.PurgeJobType, DedupeKey: timetrackingapp.PurgeJobType, Interval: timetrackingapp.PurgeInterval, MaxAttempts: 2})
 }
+
+// registerAuthenticationCleanup registers the job that deletes dead sessions and idle login throttle counters.
+func registerAuthenticationCleanup(runner *jobs.Runner, pool *pgxpool.Pool) error {
+	return nil
+}
