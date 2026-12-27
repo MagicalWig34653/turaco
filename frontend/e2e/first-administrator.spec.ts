@@ -44,5 +44,5 @@ test('a setup that closed in the meantime shows the closed page', async ({ page 
   await page.getByRole('button', { name: 'Create administrator' }).click();
 
   await expect(page.getByText('Setup is not available.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go to sign-in' })).toBeVisible();
 });
