@@ -53,6 +53,12 @@ type Config struct {
 	// AuditRetentionDays is AUDIT_RETENTION_DAYS: 0 keeps every audit event, otherwise events older than that many
 	// days are purged by the worker (at least 365; the database function enforces the floor again).
 	AuditRetentionDays int
+	// OutboxRetentionDays is OUTBOX_RETENTION_DAYS: processed outbox events older than that many days are deleted
+	// by the worker; 0 keeps them.
+	OutboxRetentionDays int
+	// NotificationRetentionDays is NOTIFICATION_RETENTION_DAYS: notifications read more than that many days ago are
+	// deleted by the worker; 0 keeps them.
+	NotificationRetentionDays int
 	// PresenceSourceStaleAfter is PRESENCE_SOURCE_STALE_AFTER: older external signals count as unknown.
 	PresenceSourceStaleAfter time.Duration
 
@@ -222,6 +228,8 @@ var Registry = []Descriptor{
 	{Name: "REMOTE_ACCESS_APPROVAL_REQUIRED_OWNERSHIP", Type: "string", Description: "Comma-separated Device ownerships (`corporate`, `personal`, `unknown`) whose Remote Access Sessions need a second approver holding remote_access.admin before they can be launched. Empty requires no approval."},
 	{Name: "PRESENCE_ENABLED", Type: "bool", Default: "false", Description: "Startup gate of Workforce Presence (ADR-0028): routes, the retention job and the public availability contract. Off by default; enabling needs the customer's data protection impact assessment and works-council confirmation, recorded afterwards in the audited runtime setting presence.settings.enabled. API and worker must use the same value."},
 	{Name: "AUDIT_RETENTION_DAYS", Type: "int", Default: "0", Description: "Audit log retention in days. 0 keeps every event. A value of 365 or more makes the worker purge older events in batches (job platform.audit.purge, itself audited as platform.audit.purged); smaller values are refused at startup and the database function never deletes events younger than 365 days. Legal retention is the operator's decision. API and worker should use the same value so the Audit page states the policy correctly."},
+	{Name: "OUTBOX_RETENTION_DAYS", Type: "int", Default: "90", Description: "The worker deletes processed outbox events this many days after processing (job platform.outbox.purge). Pending and failed events are never deleted. 0 keeps every event; otherwise 30 to 3650."},
+	{Name: "NOTIFICATION_RETENTION_DAYS", Type: "int", Default: "90", Description: "The worker deletes notifications, with their delivery records, this many days after they were read (job notifications.purge). Unread notifications and open deliveries are never deleted. 0 keeps every notification; otherwise 30 to 3650."},
 	{Name: "PRESENCE_RETENTION_DAYS", Type: "int", Default: "30", Description: "Upper bound of the Workforce Presence retention: past entries are deleted this many days after they ended; 1 to 30, never longer. The runtime setting can only shorten it."},
 	{Name: "PRESENCE_SOURCE_STALE_AFTER", Type: "duration", Default: "24h", Description: "An externally sourced Workforce Presence signal older than this is shown as unknown instead of being trusted; at least 1m."},
 	{Name: "AI_ENABLED", Type: "bool", Default: "false", Description: "Startup gate of Turaco AI (ADR-0029, F12): the assistant API, tools and provider calls. Off by default; when off only GET /api/v1/ai/status and the permission-protected configuration routes (settings, providers, usage) are mounted and no provider is called by users. Enabling also needs the audited runtime setting ai.settings.enabled and an enabled AI Provider. API and worker may differ (the worker only runs the cleanup jobs)."},
@@ -311,6 +319,13 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("AUDIT_RETENTION_DAYS must be 0 (keep everything) or an integer from 365 to 36500")
 		}
 		cfg.AuditRetentionDays = n
+	}
+	var rerr error
+	if cfg.OutboxRetentionDays, rerr = getRetentionDays("OUTBOX_RETENTION_DAYS"); rerr != nil {
+		return Config{}, rerr
+	}
+	if cfg.NotificationRetentionDays, rerr = getRetentionDays("NOTIFICATION_RETENTION_DAYS"); rerr != nil {
+		return Config{}, rerr
 	}
 	cfg.PresenceRetentionDays = 30
 	if v := os.Getenv("PRESENCE_RETENTION_DAYS"); v != "" {
@@ -536,6 +551,20 @@ func LoadLDAP(environment string) (LDAPConfig, error) {
 		return LDAPConfig{}, fmt.Errorf("LDAP_SYNC_MAX_MISSING_PERCENT must be an integer between 0 and 100")
 	}
 	return c, nil
+}
+
+// getRetentionDays reads an optional retention in days: unset means 90, 0 keeps everything. The floor of 30 days
+// protects reminders that use stored notifications to avoid sending twice.
+func getRetentionDays(name string) (int, error) {
+	v := os.Getenv(name)
+	if v == "" {
+		return 90, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || (n != 0 && n < 30) || n > 3650 {
+		return 0, fmt.Errorf("%s must be 0 (keep everything) or an integer from 30 to 3650", name)
+	}
+	return n, nil
 }
 
 func getDuration(name string, fallback time.Duration) (time.Duration, error) {
