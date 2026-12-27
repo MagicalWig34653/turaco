@@ -166,7 +166,7 @@ func newLoginFixture(t *testing.T, opts ...fixtureOption) *loginFixture {
 	logger := slog.New(slog.NewJSONHandler(f.logs, nil))
 	f.svc = NewService(pool, Config{IdleTimeout: 30 * time.Minute, AbsoluteTimeout: 8 * time.Hour}, nil)
 	f.deps = LoginDeps{
-		Pool: pool, Sessions: f.svc, Throttle: NewThrottle(pool, f.throttle, nil), Logger: logger,
+		Pool: pool, Sessions: f.svc, Throttle: NewThrottle(pool, f.throttle), Logger: logger,
 		Now: func() time.Time { // frozen: every failure "took" 0 ms, unless a test sets f.now
 			if f.now != nil {
 				return f.now()

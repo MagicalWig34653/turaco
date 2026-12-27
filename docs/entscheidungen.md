@@ -54,3 +54,9 @@ Page size rules that differ from `paging.Page.Normalize` (default 50, maximum 20
 | Search | per source: default 5, maximum 10 |
 | Relationships | default 100, maximum 500 |
 | Lookups, batch jobs and provider calls | own constants next to the query |
+
+## 2026-12-27: Ein Worker-Job räumt Sessions und Login-Sperrzähler auf
+
+- Job `platform.authentication.purge` (stündlich) löscht widerrufene Sessions und solche nach Ende der Höchstlaufzeit, außerdem Sperrzähler nach 24 Stunden Ruhe. Laufende Sperren bleiben.
+- Nur im Leerlauf abgelaufene Sessions bleiben bis zum Ende der Höchstlaufzeit. Grund: Sie sind schon unbrauchbar, und die Karte verlangt den Index auf `absolute_expires_at`.
+- Das Nebenbei-Aufräumen beim Login ist entfernt. Grund: Es soll nur einen Weg geben. Läuft der Worker nicht, wachsen beide Tabellen.

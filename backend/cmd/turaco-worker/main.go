@@ -311,6 +311,7 @@ func registerJobs(runner *jobs.Runner, dispatcher *events.Dispatcher, pool *pgxp
 		{"ai cleanup", func() error { return registerAI(runner, pool) }},
 		{"saved views retention", func() error { return registerViewsPurge(runner, pool) }},
 		{"audit retention", func() error { return registerAuditPurge(runner, pool, d.AuditRetentionDays) }},
+		{"authentication cleanup", func() error { return registerAuthenticationCleanup(runner, pool) }},
 		{"role assignment expiry", func() error { return registerAccessExpiry(runner, pool) }},
 		{"attachment scan and purge", func() error { return registerAttachments(runner, d.Attachments) }},
 		{"remote access", func() error {
@@ -943,5 +944,8 @@ func registerTimeTrackingPurge(runner *jobs.Runner, pool *pgxpool.Pool) error {
 
 // registerAuthenticationCleanup registers the job that deletes dead sessions and idle login throttle counters.
 func registerAuthenticationCleanup(runner *jobs.Runner, pool *pgxpool.Pool) error {
-	return nil
+	if err := runner.Register(authentication.CleanupJobType, authentication.CleanupJobTimeout, authentication.NewCleanupHandler(pool)); err != nil {
+		return err
+	}
+	return runner.AddSchedule(jobs.Schedule{JobType: authentication.CleanupJobType, DedupeKey: authentication.CleanupJobType, Interval: authentication.CleanupInterval, MaxAttempts: 2})
 }

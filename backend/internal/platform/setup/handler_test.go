@@ -78,7 +78,7 @@ func newHandler(t *testing.T, g *fakeGranter) (*Handler, *Store, http.Handler) {
 	t.Cleanup(resetCounters)
 	st := NewStore(pool)
 	g.pool = pool
-	h := &Handler{Store: st, Granter: g, Limiter: authentication.NewThrottle(pool, authentication.ThrottleConfig{}, nil), AllowedTenants: []string{"22222222-2222-2222-2222-222222222222"}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	h := &Handler{Store: st, Granter: g, Limiter: authentication.NewThrottle(pool, authentication.ThrottleConfig{}), AllowedTenants: []string{"22222222-2222-2222-2222-222222222222"}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	mux := http.NewServeMux()
 	h.Register(mux)
 	t.Cleanup(func() {

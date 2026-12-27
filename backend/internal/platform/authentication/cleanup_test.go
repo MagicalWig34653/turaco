@@ -18,7 +18,7 @@ func runCleanup(t *testing.T, pool *pgxpool.Pool) {
 }
 
 func TestCleanupDeletesExpiredAndRevokedSessionsOnly(t *testing.T) {
-	_, _, pool := newTestThrottle(t)
+	_, pool := newTestThrottle(t)
 	ctx := context.Background()
 	method := "zt-cleanup-" + randHex(6)
 	t.Cleanup(func() {
@@ -51,7 +51,7 @@ func TestCleanupDeletesExpiredAndRevokedSessionsOnly(t *testing.T) {
 }
 
 func TestCleanupDeletesIdleThrottleRowsAndKeepsRunningLocks(t *testing.T) {
-	_, _, pool := newTestThrottle(t)
+	_, pool := newTestThrottle(t)
 	ctx := context.Background()
 	stale := throttleKey(t, pool, "id:")
 	staleExpiredLock := throttleKey(t, pool, "id:")
@@ -91,7 +91,7 @@ func TestCleanupDeletesIdleThrottleRowsAndKeepsRunningLocks(t *testing.T) {
 }
 
 func TestCleanupWorksThroughMoreThanOneBatch(t *testing.T) {
-	_, _, pool := newTestThrottle(t)
+	_, pool := newTestThrottle(t)
 	ctx := context.Background()
 	prefix := "id:zt-prune-" + randHex(6) + "-"
 	t.Cleanup(func() {

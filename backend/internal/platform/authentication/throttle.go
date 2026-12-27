@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/netip"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,9 +23,6 @@ import (
 type Throttle struct {
 	pool *pgxpool.Pool
 	cfg  ThrottleConfig
-	now  func() time.Time
-
-	lastPrune atomic.Int64 // unix nanoseconds, process-local prune schedule
 }
 
 // ThrottleConfig holds the limits; zero values select the documented defaults
@@ -43,18 +39,11 @@ const (
 	defaultClientLimit     = 30
 	defaultThrottleWindow  = 15 * time.Minute
 	defaultThrottleLockout = 15 * time.Minute
-	throttleRetention      = 24 * time.Hour
-	prunePeriod            = time.Hour
-	// pruneBatch bounds one prune statement.
-	pruneBatch = 500
 )
 
-// NewThrottle creates a Throttle. now only schedules the process-local
-// pruning of old rows (at most once per hour); it never decides a limit.
-func NewThrottle(pool *pgxpool.Pool, cfg ThrottleConfig, now func() time.Time) *Throttle {
-	if now == nil {
-		now = time.Now
-	}
+// NewThrottle creates a Throttle. Old counters are removed by the worker job
+// (NewCleanupHandler).
+func NewThrottle(pool *pgxpool.Pool, cfg ThrottleConfig) *Throttle {
 	if cfg.IdentifierLimit <= 0 {
 		cfg.IdentifierLimit = defaultIdentifierLimit
 	}
@@ -67,7 +56,7 @@ func NewThrottle(pool *pgxpool.Pool, cfg ThrottleConfig, now func() time.Time) *
 	if cfg.Lockout <= 0 {
 		cfg.Lockout = defaultThrottleLockout
 	}
-	return &Throttle{pool: pool, cfg: cfg, now: now}
+	return &Throttle{pool: pool, cfg: cfg}
 }
 
 // NormalizeIdentifier is the canonical form of a login identifier, identical
@@ -150,7 +139,6 @@ func (t *Throttle) Reserve(ctx context.Context, key string, limit int) (allowed 
 	if err != nil {
 		return false, 0, fmt.Errorf("reserve login attempt: %w", err)
 	}
-	t.maybePrune(ctx)
 	if locked {
 		return false, time.Duration(retryMicros) * time.Microsecond, nil
 	}
@@ -186,20 +174,4 @@ func (t *Throttle) Refund(ctx context.Context, key string) error {
 		return fmt.Errorf("refund login attempt: %w", err)
 	}
 	return nil
-}
-
-// maybePrune deletes a bounded batch of long-idle counters at most once per
-// prunePeriod and process; row age is judged by database time. Pruning is
-// best effort; failures are ignored.
-func (t *Throttle) maybePrune(ctx context.Context) {
-	now := t.now()
-	last := t.lastPrune.Load()
-	if now.UnixNano()-last < int64(prunePeriod) || !t.lastPrune.CompareAndSwap(last, now.UnixNano()) {
-		return
-	}
-	_, _ = t.pool.Exec(ctx, `
-		DELETE FROM platform.auth_throttle WHERE key IN (
-			SELECT key FROM platform.auth_throttle
-			WHERE updated_at < now() - $1::bigint * interval '1 microsecond'
-			ORDER BY updated_at LIMIT $2)`, throttleRetention.Microseconds(), pruneBatch)
 }
