@@ -196,7 +196,7 @@ func main() {
 	loginAccounts := orgpublic.NewLoginAccounts(orgReader, nil)
 	loginDeps := authentication.LoginDeps{
 		Pool: pool, Sessions: sessions,
-		Throttle: authentication.NewThrottle(pool, authentication.ThrottleConfig{}, nil),
+		Throttle: authentication.NewThrottle(pool, authentication.ThrottleConfig{}),
 		Users:    loginAccounts, LocalAccounts: loginAccounts, Logger: logger,
 	}
 	loginCfg := authentication.LoginConfig{

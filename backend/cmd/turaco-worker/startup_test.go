@@ -35,6 +35,7 @@ var goldenJobTypes = []string{
 	"organization.expire_external_access",
 	"organization.import.purge",
 	"platform.audit.purge",
+	"platform.authentication.purge",
 	"platform.outbox.purge",
 	"presence.purge",
 	"remoteaccess.expire_sessions",

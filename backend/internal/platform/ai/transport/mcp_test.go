@@ -70,7 +70,7 @@ func TestMCPTokenIssueAndRefreshWithDatabaseThrottle(t *testing.T) {
 	}
 	clean()
 	t.Cleanup(clean)
-	throttle := authentication.NewThrottle(pool, authentication.ThrottleConfig{}, nil)
+	throttle := authentication.NewThrottle(pool, authentication.ThrottleConfig{})
 	m := setupMCPWith(t, throttle)
 
 	_, refresh := m.login(t, newID()) // one token request

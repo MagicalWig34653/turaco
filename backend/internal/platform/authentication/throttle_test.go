@@ -13,33 +13,20 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/database/dbtest"
 )
 
-type syncClock struct {
-	mu sync.Mutex
-	t  time.Time
-}
-
-func newSyncClock() *syncClock { return &syncClock{t: time.Now().UTC().Truncate(time.Microsecond)} }
-func (c *syncClock) now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.t
-}
-
 func randHex(n int) string {
 	b := make([]byte, n)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
 }
 
-func newTestThrottle(t *testing.T) (*Throttle, *syncClock, *pgxpool.Pool) {
+func newTestThrottle(t *testing.T) (*Throttle, *pgxpool.Pool) {
 	t.Helper()
 	pool := dbtest.Pool(t)
 	var exists bool
 	if err := pool.QueryRow(context.Background(), `SELECT to_regclass('platform.auth_throttle') IS NOT NULL`).Scan(&exists); err != nil || !exists {
 		dbtest.Unavailable(t, "platform.auth_throttle missing; run make migrate")
 	}
-	clk := newSyncClock()
-	return NewThrottle(pool, ThrottleConfig{}, clk.now), clk, pool
+	return NewThrottle(pool, ThrottleConfig{}), pool
 }
 
 // throttleKey returns a unique key and removes it after the test.
@@ -133,7 +120,7 @@ func TestClientKeyBuckets(t *testing.T) {
 }
 
 func TestReserveLocksAboveLimit(t *testing.T) {
-	th, _, pool := newTestThrottle(t)
+	th, pool := newTestThrottle(t)
 	ctx := context.Background()
 	key := throttleKey(t, pool, "id:")
 	if got := reserveN(t, th, key, 5, 5); got != 5 {
@@ -152,7 +139,7 @@ func TestReserveLocksAboveLimit(t *testing.T) {
 }
 
 func TestReserveLockedKeyIsNotCountedOrExtended(t *testing.T) {
-	th, _, pool := newTestThrottle(t)
+	th, pool := newTestThrottle(t)
 	ctx := context.Background()
 	key := throttleKey(t, pool, "id:")
 	reserveN(t, th, key, 5, 6)
@@ -177,7 +164,7 @@ func TestReserveLockedKeyIsNotCountedOrExtended(t *testing.T) {
 }
 
 func TestReserveWindowExpiryRestartsCount(t *testing.T) {
-	th, _, pool := newTestThrottle(t)
+	th, pool := newTestThrottle(t)
 	key := throttleKey(t, pool, "id:")
 	reserveN(t, th, key, 5, 4)
 	shiftBack(t, pool, key, 15*time.Minute+time.Second)
@@ -193,7 +180,7 @@ func TestReserveWindowExpiryRestartsCount(t *testing.T) {
 }
 
 func TestReserveAttemptsWithinWindowAccumulate(t *testing.T) {
-	th, _, pool := newTestThrottle(t)
+	th, pool := newTestThrottle(t)
 	key := throttleKey(t, pool, "id:")
 	for i := 0; i < 5; i++ {
 		reserveN(t, th, key, 5, 1)
@@ -205,7 +192,7 @@ func TestReserveAttemptsWithinWindowAccumulate(t *testing.T) {
 }
 
 func TestReserveLockExpiryRestarts(t *testing.T) {
-	th, _, pool := newTestThrottle(t)
+	th, pool := newTestThrottle(t)
 	ctx := context.Background()
 	key := throttleKey(t, pool, "id:")
 	reserveN(t, th, key, 5, 6)
@@ -223,7 +210,7 @@ func TestReserveLockExpiryRestarts(t *testing.T) {
 }
 
 func TestReserveLimitOne(t *testing.T) {
-	th, _, pool := newTestThrottle(t)
+	th, pool := newTestThrottle(t)
 	key := throttleKey(t, pool, "id:")
 	if got := reserveN(t, th, key, 1, 3); got != 1 {
 		t.Fatalf("allowed = %d, want 1", got)
@@ -236,7 +223,7 @@ func TestReserveLimitOne(t *testing.T) {
 }
 
 func TestReserveClientAndIdentifierLimits(t *testing.T) {
-	th, _, pool := newTestThrottle(t)
+	th, pool := newTestThrottle(t)
 	id, ip := throttleKey(t, pool, "id:"), throttleKey(t, pool, "ip:")
 	ctx := context.Background()
 	allowedID, allowedIP := 0, 0
@@ -256,7 +243,7 @@ func TestReserveClientAndIdentifierLimits(t *testing.T) {
 // Concurrent reservations are all counted and exactly limit are allowed: the
 // upsert is atomic (no check-then-act gap).
 func TestReserveConcurrentIsExact(t *testing.T) {
-	th, _, pool := newTestThrottle(t)
+	th, pool := newTestThrottle(t)
 	ctx := context.Background()
 	run := func(key string, limit, n int) (allowed int) {
 		var wg sync.WaitGroup
@@ -293,7 +280,7 @@ func TestReserveConcurrentIsExact(t *testing.T) {
 }
 
 func TestClearAndRefund(t *testing.T) {
-	th, _, pool := newTestThrottle(t)
+	th, pool := newTestThrottle(t)
 	ctx := context.Background()
 	key := throttleKey(t, pool, "id:")
 	reserveN(t, th, key, 5, 3)
@@ -326,32 +313,5 @@ func TestClearAndRefund(t *testing.T) {
 	}
 	if err := th.Clear(ctx, key+"-absent"); err != nil {
 		t.Fatalf("clearing an absent key: %v", err)
-	}
-}
-
-func TestThrottlePrunesOldRowsInBoundedBatches(t *testing.T) {
-	th, _, pool := newTestThrottle(t)
-	ctx := context.Background()
-	prefix := "id:zt-prune-" + randHex(6) + "-"
-	t.Cleanup(func() {
-		_, _ = pool.Exec(ctx, `DELETE FROM platform.auth_throttle WHERE key LIKE $1`, prefix+"%")
-	})
-	// A row older than the retention (by database time) and fresh ones.
-	_, err := pool.Exec(ctx, `
-		INSERT INTO platform.auth_throttle (key, attempts, window_started_at, updated_at)
-		SELECT $1 || g, 1, now() - interval '26 hours', now() - interval '25 hours' FROM generate_series(1, $2) g`,
-		prefix, pruneBatch+20)
-	if err != nil {
-		t.Fatal(err)
-	}
-	other := throttleKey(t, pool, "id:")
-	reserveN(t, th, other, 5, 1) // triggers the first prune
-	var left int
-	_ = pool.QueryRow(ctx, `SELECT count(*) FROM platform.auth_throttle WHERE key LIKE $1`, prefix+"%").Scan(&left)
-	if left != 20 {
-		t.Fatalf("%d old rows left, want 20 (one batch of %d pruned)", left, pruneBatch)
-	}
-	if n, _ := failures(t, pool, other); n != 1 {
-		t.Fatal("fresh row must remain")
 	}
 }
