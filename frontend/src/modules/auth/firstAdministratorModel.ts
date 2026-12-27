@@ -33,7 +33,8 @@ export function firstAdministratorErrorKey(error: Pick<ApiError, 'status' | 'cod
     case 'setup.invalid_request':
       return 'firstAdmin.error.invalidRequest';
     case 'setup.unavailable':
-      return 'firstAdmin.unavailable';
+      // The server answers a wrong token and a closed setup alike; the screen reloads the status to tell them apart.
+      return 'firstAdmin.error.token';
     case 'setup.user_not_found':
       return 'firstAdmin.error.userNotFound';
     case 'setup.local_account':
