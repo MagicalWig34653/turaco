@@ -11,13 +11,15 @@ type DialogProps = {
   wide?: boolean;
   /** A side panel anchored to the end edge (still modal, same focus handling). */
   drawer?: boolean;
+  /** Ignore Escape, so unsaved input is only dropped by an explicit button. */
+  keepOpen?: boolean;
 };
 
 /**
  * Modal built on the native <dialog>: focus moves into it on open, is trapped while open and returns
  * to the previously focused element on close; Escape closes. Mount it only while it is open.
  */
-export function Dialog({ title, onClose, children, wide, drawer }: DialogProps) {
+export function Dialog({ title, onClose, children, wide, drawer, keepOpen }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const onCloseRef = useRef(onClose);
@@ -41,7 +43,11 @@ export function Dialog({ title, onClose, children, wide, drawer }: DialogProps) 
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
-        onCloseRef.current();
+        if (!keepOpen) onCloseRef.current();
+      }}
+      // Browsers close on a repeated Escape even when `cancel` was prevented.
+      onClose={() => {
+        if (keepOpen && ref.current && !ref.current.open) ref.current.showModal();
       }}
     >
       <h2 id={titleId}>{title}</h2>

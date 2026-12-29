@@ -11,6 +11,7 @@ import { translate, type MessageKey } from '../../platform/i18n/i18n';
 import { Link } from '../../platform/router/Router';
 import { useSession } from '../../platform/session/SessionProvider';
 import { Alert, Badge } from '../../platform/ui/Alert';
+import { errorMessageKey } from '../../platform/api/errorMessages';
 import { ApiErrorAlert } from '../../platform/ui/ApiErrorAlert';
 import { Button } from '../../platform/ui/Button';
 import { DateTimeField } from '../../platform/ui/DateTimeField';
@@ -207,51 +208,74 @@ function WaitDialog({
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | undefined>(undefined);
+  const [failures, setFailures] = useState(0);
+  // The ticket is on hold but the note is unsaved. It is not re-read until the dialog closes: a failing
+  // read would replace the page and take the note with it.
+  const noteFailed = failures > 0;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(undefined);
+    // The note is a second call: once the hold has succeeded, a retry saves the note only.
+    let held = noteFailed;
     try {
-      await ticketsApi.operate(
-        ticket.id,
-        'wait',
-        ticket.version,
-        reason,
-        expected ? new Date(expected).toISOString() : undefined,
-      );
-      // The note is a second call; the hold itself has already succeeded, so a failure must not undo it.
-      if (note.trim()) {
-        try {
-          await ticketsApi.comment(ticket.id, note.trim(), !visible);
-        } catch {
-          /* the hold is recorded; the note can be added from the conversation */
-        }
+      if (!held) {
+        await ticketsApi.operate(
+          ticket.id,
+          'wait',
+          ticket.version,
+          reason,
+          expected ? new Date(expected).toISOString() : undefined,
+        );
+        held = true;
       }
+      if (note.trim()) await ticketsApi.comment(ticket.id, note.trim(), !visible);
       onDone();
     } catch (cause) {
       setError(asApiError(cause));
+      if (held) setFailures((n) => n + 1);
       setBusy(false);
     }
   };
+  const unsaved = noteFailed && note.trim() !== '';
   return (
-    <Dialog title={t('tickets.action.wait')} onClose={onClose}>
+    <Dialog
+      title={t('tickets.action.wait')}
+      onClose={noteFailed ? onDone : onClose}
+      keepOpen={unsaved}
+    >
       <form className="form" onSubmit={(event) => void submit(event)}>
-        {error ? <ApiErrorAlert error={error} /> : null}
-        <Select
-          label={t('tickets.field.waitingReason')}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          options={waitingReasons.map((value) => ({ value, label: t(`tickets.waiting.${value}`) }))}
-        />
-        <DateTimeField
-          label={t('tickets.wait.expectedAt')}
-          value={expected}
-          onChange={setExpected}
-          hint={t('tickets.wait.expectedAt.hint')}
-        />
+        {error && !noteFailed ? <ApiErrorAlert error={error} /> : null}
+        {noteFailed ? (
+          <Alert kind="error">
+            <p>{t('tickets.wait.note.failed')}</p>
+            {error ? <p>{t(errorMessageKey(error))}</p> : null}
+            {failures > 1 ? (
+              <p>{t('tickets.wait.note.failedAgain', { attempt: failures })}</p>
+            ) : null}
+          </Alert>
+        ) : (
+          <>
+            <Select
+              label={t('tickets.field.waitingReason')}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              options={waitingReasons.map((value) => ({
+                value,
+                label: t(`tickets.waiting.${value}`),
+              }))}
+            />
+            <DateTimeField
+              label={t('tickets.wait.expectedAt')}
+              value={expected}
+              onChange={setExpected}
+              hint={t('tickets.wait.expectedAt.hint')}
+            />
+          </>
+        )}
         <TextArea
-          label={t('tickets.wait.note')}
-          hint={t('tickets.wait.note.hint')}
+          label={t(noteFailed ? 'tickets.wait.note.label' : 'tickets.wait.note')}
+          {...(noteFailed ? {} : { hint: t('tickets.wait.note.hint') })}
           value={note}
           rows={3}
           maxLength={5000}
@@ -265,9 +289,13 @@ function WaitDialog({
           />
         ) : null}
         <div className="dialog-actions">
-          <Button onClick={onClose}>{t('action.cancel')}</Button>
-          <Button type="submit" variant="primary" busy={busy}>
-            {t('tickets.action.wait')}
+          <Button onClick={noteFailed ? onDone : onClose}>
+            {t(
+              unsaved ? 'tickets.wait.note.discard' : noteFailed ? 'action.close' : 'action.cancel',
+            )}
+          </Button>
+          <Button type="submit" variant="primary" busy={busy} disabled={noteFailed && !note.trim()}>
+            {t(noteFailed ? 'tickets.wait.note.save' : 'tickets.action.wait')}
           </Button>
         </div>
       </form>
