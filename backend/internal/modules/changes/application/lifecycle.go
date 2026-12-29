@@ -13,6 +13,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var systemActor = audit.SystemActor("changes-workflow")
@@ -342,7 +343,7 @@ func (s *Service) Start(ctx context.Context, c Caller, p Principal, id string, e
 // lockExecute locks a Change in one of the statuses for an execution operation
 // and checks that the caller may run it.
 func (s *Service) lockExecute(ctx context.Context, tx pgx.Tx, p Principal, id string, expected *int, op string, from ...string) (Change, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Change{}, ErrNotFound
 	}
 	cur, err := s.store.LockTx(ctx, tx, strings.ToLower(id))
@@ -630,7 +631,7 @@ func (s *Service) AddTask(ctx context.Context, c Caller, p Principal, id string,
 	}
 	var taskID string
 	err = s.store.InTx(ctx, func(tx pgx.Tx) error {
-		if !uuidPattern.MatchString(id) {
+		if !uuidcheck.Valid(id) {
 			return ErrNotFound
 		}
 		cur, err := s.store.LockTx(ctx, tx, strings.ToLower(id))

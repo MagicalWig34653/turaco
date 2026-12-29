@@ -13,6 +13,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/authorization"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 )
 
 // Ticket statuses (docs/domain/state-machines.md).
@@ -36,11 +37,10 @@ var WaitingReasons = []string{"customer", "vendor", "external_service", "schedul
 var Priorities = []string{"low", "normal", "high", "urgent"}
 
 const (
-	DefaultLimit = 50
-	MaxLimit     = 200
-	maxTitle     = 200
-	maxText      = 5000
-	maxReason    = 500
+	MaxLimit  = paging.MaxLimit
+	maxTitle  = 200
+	maxText   = 5000
+	maxReason = 500
 	// MaxComments bounds a ticket's conversation so it stays readable and cannot be flooded.
 	MaxComments = 300
 )
@@ -205,20 +205,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is keyset pagination over the UUIDv7 primary key (newest first).
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page; NextCursor is empty on the last page.
 type Result struct {

@@ -12,7 +12,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/services/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores Services.
@@ -32,23 +34,6 @@ func (r *Repository) Q() relationships.Querier { return r.pool }
 func isUnique(err error) bool {
 	var pg *pgconn.PgError
 	return errors.As(err, &pg) && pg.Code == "23505"
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
 }
 
 const cols = `id::text, reference, name, description, owner_user_id::text, owner_team_id::text, support_team_id::text,
@@ -82,14 +67,14 @@ func (r *Repository) InsertTx(ctx context.Context, tx pgx.Tx, s application.Serv
 }
 
 func (r *Repository) LockTx(ctx context.Context, tx pgx.Tx, id string) (application.Service, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Service{}, application.ErrNotFound
 	}
 	return one(tx.QueryRow(ctx, `SELECT `+cols+` FROM services.services WHERE id = $1::uuid FOR UPDATE`, id), "lock service")
 }
 
 func (r *Repository) ShareLockTx(ctx context.Context, tx pgx.Tx, id string) (application.Service, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Service{}, application.ErrNotFound
 	}
 	return one(tx.QueryRow(ctx, `SELECT `+cols+` FROM services.services WHERE id = $1::uuid FOR SHARE`, id), "share-lock service")
@@ -120,7 +105,7 @@ func (r *Repository) LockVMLinkTx(ctx context.Context, tx pgx.Tx, vmID string) e
 }
 
 func (r *Repository) Get(ctx context.Context, id string) (application.Service, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Service{}, application.ErrNotFound
 	}
 	return one(r.pool.QueryRow(ctx, `SELECT `+cols+` FROM services.services WHERE id = $1::uuid`, id), "get service")
@@ -129,7 +114,7 @@ func (r *Repository) Get(ctx context.Context, id string) (application.Service, e
 func (r *Repository) ByIDs(ctx context.Context, ids []string) ([]application.Service, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -150,10 +135,6 @@ func (r *Repository) ByIDs(ctx context.Context, ids []string) ([]application.Ser
 		out = append(out, s)
 	}
 	return out, rows.Err()
-}
-
-func likeEscape(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
 func (r *Repository) List(ctx context.Context, f application.Filter) (application.Result[application.Service], error) {
@@ -180,10 +161,10 @@ func (r *Repository) List(ctx context.Context, f application.Filter) (applicatio
 		conds = append(conds, fmt.Sprintf("(owner_team_id = $%d::uuid OR support_team_id = $%d::uuid)", len(args), len(args)))
 	}
 	if f.Query != "" {
-		add(`(name ILIKE $%d ESCAPE '\' OR reference ILIKE $%[1]d ESCAPE '\')`, "%"+likeEscape(f.Query)+"%")
+		add(`(name ILIKE $%d ESCAPE '\' OR reference ILIKE $%[1]d ESCAPE '\')`, "%"+database.EscapeLike(f.Query)+"%")
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result[application.Service]{}, application.ErrInvalidCursor
 		}
 		add("id > $%d::uuid", page.Cursor)

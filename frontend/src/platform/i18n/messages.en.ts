@@ -1178,6 +1178,8 @@ export const en = {
   'firstAdmin.done': 'The first administrator was created. You can sign in now.',
   'firstAdmin.signIn': 'Go to sign-in',
   'firstAdmin.unavailable': 'Setup is not available.',
+  'firstAdmin.error.token':
+    'The setup token was not accepted. Check it, or run the command above to create a new one.',
   'firstAdmin.error.invalidRequest': 'Check the user and Entra GUIDs, then try again.',
   'firstAdmin.error.userNotFound':
     'The directory user was not found. Check the name or wait for directory sync.',

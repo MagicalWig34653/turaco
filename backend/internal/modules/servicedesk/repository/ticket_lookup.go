@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // TicketFacts are the few Ticket facts other modules may read.
@@ -22,7 +24,7 @@ type TicketFacts struct {
 // TicketFacts returns the facts of a Ticket (found false when unknown or the id is no UUID).
 func (b *Repository) TicketFacts(ctx context.Context, id string) (TicketFacts, bool, error) {
 	var t TicketFacts
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return t, false, nil
 	}
 	err := b.pool.QueryRow(ctx, `SELECT id::text, reference, status, affected_user_id::text, reporter_user_id::text, COALESCE(assignee_user_id::text, '')

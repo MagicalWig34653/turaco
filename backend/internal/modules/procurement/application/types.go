@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 )
 
 // Purchase Order statuses (docs/domain/state-machines.md).
@@ -45,11 +46,8 @@ var NeedStatuses = []string{NeedOpen, NeedOrdered, NeedFulfilled, NeedCancelled}
 const (
 	// SubjectType is the Approval subject type of a Purchase Order.
 	SubjectType = "purchase_order"
-
-	DefaultLimit = 50
-	MaxLimit     = 200
-	MaxQuantity  = 1_000_000
-	MaxLines     = 100
+	MaxQuantity = 1_000_000
+	MaxLines    = 100
 	// MaxLookupIDs bounds one NeedsByIDs lookup.
 	MaxLookupIDs = 500
 	// MaxPriceCents bounds a unit price (1 billion in major units).
@@ -181,20 +179,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is keyset pagination over the UUIDv7 primary key.
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page of any item type; NextCursor is empty on the last page.
 type Result[T any] struct {

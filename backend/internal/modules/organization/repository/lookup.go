@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/organization/application"
@@ -29,7 +31,7 @@ func (r *Repository) LookupPeople(ctx context.Context, actor audit.Actor, correl
 			WHERE u.status = 'active' AND u.account_kind = 'employee' AND u.origin <> 'emergency'
 			  AND (u.display_name ILIKE '%' || $2 || '%' OR u.primary_email ILIKE '%' || $2 || '%')
 			  AND EXISTS (SELECT 1 FROM organization.users c WHERE c.id = $1::uuid AND c.status = 'active' AND c.account_kind = 'employee')
-			ORDER BY u.display_name, u.id LIMIT $3`, actor.UserID, prefixPattern(text), limit)
+			ORDER BY u.display_name, u.id LIMIT $3`, actor.UserID, database.EscapeLike(text), limit)
 		if err != nil {
 			return fmt.Errorf("lookup people: %w", err)
 		}

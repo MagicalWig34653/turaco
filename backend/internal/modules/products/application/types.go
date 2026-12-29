@@ -11,12 +11,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
 )
 
 const (
-	DefaultLimit  = 50
-	MaxLimit      = 200
 	maxNameLength = 200
 	maxPartLength = 100
 )
@@ -101,20 +100,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is keyset pagination over the UUIDv7 primary key (ascending).
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page; NextCursor is empty on the last page.
 type Result[T any] struct {

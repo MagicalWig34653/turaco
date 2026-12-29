@@ -16,6 +16,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Built-in role key. The role implicitly holds every registered permission,
@@ -199,21 +201,7 @@ type Assignment struct {
 
 // Page is keyset pagination (descending id). Cursor is the last id of the
 // previous page.
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-// Normalize applies default and maximum limit.
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // AssignmentFilter narrows ListAssignments. Empty fields do not filter.
 type AssignmentFilter struct {
@@ -240,7 +228,7 @@ func validateActor(a audit.Actor, correlationID string) error {
 	if err := a.Validate(); err != nil {
 		return err
 	}
-	if a.UserID != "" && !uuidPattern.MatchString(a.UserID) {
+	if a.UserID != "" && !uuidcheck.Valid(a.UserID) {
 		return errors.New("authorization: actor user id must be a UUID")
 	}
 	if correlationID == "" {
@@ -266,8 +254,7 @@ func actorRef(a audit.Actor) json.RawMessage {
 }
 
 var (
-	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-	keyPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
+	keyPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 )
 
 func validText(s string) bool { return utf8.ValidString(s) && !strings.ContainsRune(s, 0) }

@@ -164,6 +164,7 @@ func main() {
 		RemoteAccessProviders: cfg.RemoteAccessProviders, RemoteAccessApprovalOwnership: cfg.RemoteAccessApprovalOwnership,
 		Presence: presenceapp.Config{Enabled: cfg.PresenceEnabled, RetentionDays: cfg.PresenceRetentionDays, StaleAfter: cfg.PresenceSourceStaleAfter},
 		Modules:  moduleSvc, ConsumerGate: consumerGate, AuditRetentionDays: cfg.AuditRetentionDays,
+		OutboxRetentionDays: cfg.OutboxRetentionDays, NotificationRetentionDays: cfg.NotificationRetentionDays,
 		Attachments: attachmentSvc, Teams: teamsSender,
 	}
 	if err := registerJobsFn(runner, dispatcher, pool, deps); err != nil {
@@ -235,6 +236,9 @@ type jobDeps struct {
 	ConsumerGate *modules.ConsumerGate
 	// AuditRetentionDays is AUDIT_RETENTION_DAYS; the purge job is registered either way and scheduled only when > 0.
 	AuditRetentionDays int
+	// The retention jobs are registered either way and scheduled only when their value is > 0.
+	OutboxRetentionDays       int
+	NotificationRetentionDays int
 	// Attachments (optional, nil without STORAGE_DRIVER) runs the virus scan and object purge jobs (ADR-0037).
 	Attachments *attachments.Service
 	// Teams is the Teams channel adapter (teams.NotConfigured without TEAMS_CHANNEL_DESTINATIONS_FILE); nil is the
@@ -311,6 +315,15 @@ func registerJobs(runner *jobs.Runner, dispatcher *events.Dispatcher, pool *pgxp
 		{"ai cleanup", func() error { return registerAI(runner, pool) }},
 		{"saved views retention", func() error { return registerViewsPurge(runner, pool) }},
 		{"audit retention", func() error { return registerAuditPurge(runner, pool, d.AuditRetentionDays) }},
+		{"authentication cleanup", func() error { return registerAuthenticationCleanup(runner, pool) }},
+		{"outbox retention", func() error {
+			return registerRetention(runner, events.PurgeJobType, events.PurgeJobTimeout, events.PurgeInterval,
+				events.NewPurgeHandler(pool, d.OutboxRetentionDays), d.OutboxRetentionDays)
+		}},
+		{"notification retention", func() error {
+			return registerRetention(runner, notifications.PurgeJobType, notifications.PurgeJobTimeout, notifications.PurgeInterval,
+				notifications.NewPurgeHandler(pool, d.NotificationRetentionDays), d.NotificationRetentionDays)
+		}},
 		{"role assignment expiry", func() error { return registerAccessExpiry(runner, pool) }},
 		{"attachment scan and purge", func() error { return registerAttachments(runner, d.Attachments) }},
 		{"remote access", func() error {
@@ -755,6 +768,17 @@ func registerPresence(runner *jobs.Runner, pool *pgxpool.Pool, cfg presenceapp.C
 
 // registerAdvisorySync registers the advisory feed synchronization job (NVD, CISA KEV); it is scheduled only
 // when ADVISORY_SYNC is on. The dedupe key keeps several workers from queueing the same run.
+// registerRetention registers a retention job and schedules it only when a retention is configured.
+func registerRetention(runner *jobs.Runner, jobType string, timeout, interval time.Duration, handler jobs.Handler, retentionDays int) error {
+	if err := runner.Register(jobType, timeout, handler); err != nil {
+		return err
+	}
+	if retentionDays <= 0 {
+		return nil
+	}
+	return runner.AddSchedule(jobs.Schedule{JobType: jobType, DedupeKey: jobType, Interval: interval, MaxAttempts: 2})
+}
+
 // registerAuditPurge registers the audit retention job; it is scheduled only when AUDIT_RETENTION_DAYS is set.
 func registerAuditPurge(runner *jobs.Runner, pool *pgxpool.Pool, retentionDays int) error {
 	if err := runner.Register(audit.PurgeJobType, audit.PurgeJobTimeout, audit.NewPurgeHandler(pool, retentionDays)); err != nil {
@@ -939,4 +963,12 @@ func registerTimeTrackingPurge(runner *jobs.Runner, pool *pgxpool.Pool) error {
 		return err
 	}
 	return runner.AddSchedule(jobs.Schedule{JobType: timetrackingapp.PurgeJobType, DedupeKey: timetrackingapp.PurgeJobType, Interval: timetrackingapp.PurgeInterval, MaxAttempts: 2})
+}
+
+// registerAuthenticationCleanup registers the job that deletes dead sessions and idle login throttle counters.
+func registerAuthenticationCleanup(runner *jobs.Runner, pool *pgxpool.Pool) error {
+	if err := runner.Register(authentication.CleanupJobType, authentication.CleanupJobTimeout, authentication.NewCleanupHandler(pool)); err != nil {
+		return err
+	}
+	return runner.AddSchedule(jobs.Schedule{JobType: authentication.CleanupJobType, DedupeKey: authentication.CleanupJobType, Interval: authentication.CleanupInterval, MaxAttempts: 2})
 }

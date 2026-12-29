@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // My Work contribution (ADR-0033 V8): the open Tickets that wait for the caller. Two lists share one
@@ -81,7 +83,7 @@ func decodeWorkCursor(s string) (workCursor, error) {
 	var c workCursor
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&c); err != nil || c.Rank < 0 || c.Rank > 7 || !uuidPattern.MatchString(c.ID) {
+	if err := dec.Decode(&c); err != nil || c.Rank < 0 || c.Rank > 7 || !uuidcheck.Valid(c.ID) {
 		return workCursor{}, ErrInvalidCursor
 	}
 	if c.Due != "" {

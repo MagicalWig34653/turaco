@@ -4,10 +4,11 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Entra tenant modes of ENTRA_TENANT_MODE.
@@ -15,8 +16,6 @@ const (
 	EntraTenantSingle          = "single"
 	EntraTenantMultiRestricted = "multi_restricted"
 )
-
-var entraGUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // EntraConfig is the configuration of the Microsoft Entra ID sign-in (ADR-0035, slice E-A).
 type EntraConfig struct {
@@ -82,7 +81,7 @@ func LoadEntra() (EntraConfig, error) {
 	}
 	switch c.TenantMode {
 	case EntraTenantSingle:
-		if !entraGUID.MatchString(c.TenantID) {
+		if !uuidcheck.Valid(c.TenantID) {
 			return EntraConfig{}, fmt.Errorf("ENTRA_TENANT_ID must be the tenant GUID when ENTRA_TENANT_MODE=single")
 		}
 		c.AllowedTenantIDs = []string{c.TenantID}
@@ -90,12 +89,12 @@ func LoadEntra() (EntraConfig, error) {
 		if len(c.AllowedTenantIDs) == 0 {
 			return EntraConfig{}, fmt.Errorf("ENTRA_ALLOWED_TENANT_IDS must list at least one tenant GUID when ENTRA_TENANT_MODE=multi_restricted")
 		}
-		if c.TenantID != "" && !entraGUID.MatchString(c.TenantID) {
+		if c.TenantID != "" && !uuidcheck.Valid(c.TenantID) {
 			return EntraConfig{}, fmt.Errorf("ENTRA_TENANT_ID must be a GUID")
 		}
 	}
 	for _, t := range c.AllowedTenantIDs {
-		if !entraGUID.MatchString(t) {
+		if !uuidcheck.Valid(t) {
 			return EntraConfig{}, fmt.Errorf("ENTRA_ALLOWED_TENANT_IDS must contain tenant GUIDs only")
 		}
 		// The Microsoft consumer tenant is never accepted.
@@ -104,7 +103,7 @@ func LoadEntra() (EntraConfig, error) {
 		}
 	}
 	c.ClientID = strings.ToLower(strings.TrimSpace(os.Getenv("ENTRA_CLIENT_ID")))
-	if !entraGUID.MatchString(c.ClientID) {
+	if !uuidcheck.Valid(c.ClientID) {
 		return EntraConfig{}, fmt.Errorf("ENTRA_CLIENT_ID must be the application (client) GUID")
 	}
 	c.ClientSecretFile = strings.TrimSpace(os.Getenv("ENTRA_CLIENT_SECRET_FILE"))
@@ -132,7 +131,7 @@ func LoadEntra() (EntraConfig, error) {
 			return EntraConfig{}, fmt.Errorf("ENTRA_LINK_DIRECTORY_PROVIDER_KEY must be a provider key (lower-case letters, digits and hyphens)")
 		}
 		// The binding names exactly one tenant, which is always the home tenant (the match is never made for another tenant).
-		if !entraGUID.MatchString(c.TenantID) {
+		if !uuidcheck.Valid(c.TenantID) {
 			return EntraConfig{}, fmt.Errorf("ENTRA_TENANT_ID is required when ENTRA_LINK_DIRECTORY_PROVIDER_KEY is set")
 		}
 		if !slices.Contains(c.AllowedTenantIDs, c.TenantID) {

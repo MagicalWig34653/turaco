@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/remoteaccess/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores sessions, transitions, launch handles and peer mappings.
@@ -24,23 +25,6 @@ func New(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
 
 func (r *Repository) InTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, r.pool, fn)
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, ch := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if ch != '-' {
-				return false
-			}
-		case !(ch >= '0' && ch <= '9' || ch >= 'a' && ch <= 'f' || ch >= 'A' && ch <= 'F'):
-			return false
-		}
-	}
-	return true
 }
 
 func constraint(err error) string {
@@ -89,7 +73,7 @@ func (r *Repository) InsertSessionTx(ctx context.Context, tx pgx.Tx, s applicati
 }
 
 func (r *Repository) LockSessionTx(ctx context.Context, tx pgx.Tx, id string) (application.Session, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Session{}, application.ErrNotFound
 	}
 	s, err := scan(tx.QueryRow(ctx, `SELECT `+cols+` FROM remoteaccess.sessions WHERE id = $1::uuid FOR UPDATE`, id))
@@ -118,7 +102,7 @@ func (r *Repository) UpdateSessionTx(ctx context.Context, tx pgx.Tx, s applicati
 }
 
 func (r *Repository) GetSession(ctx context.Context, id string) (application.Session, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Session{}, application.ErrNotFound
 	}
 	s, err := scan(r.pool.QueryRow(ctx, `SELECT `+cols+` FROM remoteaccess.sessions WHERE id = $1::uuid`, id))
@@ -156,7 +140,7 @@ func (r *Repository) ListSessions(ctx context.Context, f application.Filter) (ap
 	}
 	page := f.Page.Normalize()
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result[application.Session]{}, application.ErrInvalidCursor
 		}
 		add("id < $%d::uuid", page.Cursor)
@@ -381,13 +365,13 @@ func (r *Repository) InsertTransitionTx(ctx context.Context, tx pgx.Tx, t applic
 
 func (r *Repository) Transitions(ctx context.Context, sessionID string, page application.Page) (application.Result[application.Transition], error) {
 	page = page.Normalize()
-	if !validUUID(sessionID) {
+	if !uuidcheck.Valid(sessionID) {
 		return application.Result[application.Transition]{Items: []application.Transition{}}, nil
 	}
 	args := []any{sessionID}
 	cond := ""
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result[application.Transition]{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -474,7 +458,7 @@ func scanMapping(row pgx.Row) (application.PeerMapping, error) {
 }
 
 func (r *Repository) ActiveMapping(ctx context.Context, deviceID, provider string) (application.PeerMapping, bool, error) {
-	if !validUUID(deviceID) {
+	if !uuidcheck.Valid(deviceID) {
 		return application.PeerMapping{}, false, nil
 	}
 	m, err := scanMapping(r.pool.QueryRow(ctx, `SELECT `+mapCols+` FROM remoteaccess.peer_mappings WHERE device_id = $1::uuid AND provider = $2 AND closed_at IS NULL`, deviceID, provider))
@@ -499,7 +483,7 @@ func (r *Repository) LockActiveMappingTx(ctx context.Context, tx pgx.Tx, deviceI
 }
 
 func (r *Repository) Mappings(ctx context.Context, deviceID string, includeClosed bool) ([]application.PeerMapping, error) {
-	if !validUUID(deviceID) {
+	if !uuidcheck.Valid(deviceID) {
 		return []application.PeerMapping{}, nil
 	}
 	cond := " AND closed_at IS NULL"

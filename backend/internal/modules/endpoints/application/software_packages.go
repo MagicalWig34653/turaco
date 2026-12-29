@@ -15,6 +15,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/integrations/softwaremgmt"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Software Packages (F9 G1). Audit actions: endpoints.software_package.<requested|retry_requested|
@@ -162,7 +163,7 @@ func (s *Service) PackageVersion(ctx context.Context, c Caller, p Principal, ver
 	if expectedVersion == nil {
 		return SoftwarePackage{}, invalid("expectedVersion is required")
 	}
-	if !validUUID(versionID) {
+	if !uuidcheck.Valid(versionID) {
 		return SoftwarePackage{}, ErrNotFound
 	}
 	var pkg SoftwarePackage
@@ -259,7 +260,7 @@ func (s *Service) PublishPackage(ctx context.Context, c Caller, p Principal, pac
 	if expectedVersion == nil {
 		return SoftwarePackage{}, invalid("expectedVersion is required")
 	}
-	if !validUUID(packageID) {
+	if !uuidcheck.Valid(packageID) {
 		return SoftwarePackage{}, ErrNotFound
 	}
 	var pkg SoftwarePackage

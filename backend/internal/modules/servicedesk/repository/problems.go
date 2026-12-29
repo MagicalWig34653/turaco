@@ -9,6 +9,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/servicedesk/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/search"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var _ application.ProblemStore = (*Repository)(nil)
@@ -35,7 +36,7 @@ func (r *Repository) InsertProblemTx(ctx context.Context, tx pgx.Tx, p applicati
 }
 
 func (r *Repository) LockProblemTx(ctx context.Context, tx pgx.Tx, id string) (application.Problem, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Problem{}, application.ErrNotFound
 	}
 	p, err := scanProblem(tx.QueryRow(ctx, `SELECT `+problemCols+` FROM servicedesk.problems p WHERE p.id = $1::uuid FOR UPDATE`, id))
@@ -60,7 +61,7 @@ func (r *Repository) UpdateProblemTx(ctx context.Context, tx pgx.Tx, p applicati
 }
 
 func (r *Repository) GetProblem(ctx context.Context, id string) (application.Problem, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Problem{}, application.ErrNotFound
 	}
 	p, err := scanProblem(r.pool.QueryRow(ctx, `SELECT `+problemCols+` FROM servicedesk.problems p WHERE p.id = $1::uuid`, id))
@@ -86,7 +87,7 @@ func (r *Repository) ListProblems(ctx context.Context, status, text string, page
 		cond += fmt.Sprintf(` AND (%[2]s(p.reference) ILIKE $%[1]d ESCAPE '\' OR %[2]s(p.title) ILIKE $%[1]d ESCAPE '\')`, len(args), search.FoldSQL)
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.ProblemResult{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -118,11 +119,11 @@ func (r *Repository) ListProblems(ctx context.Context, status, text string, page
 }
 
 func (r *Repository) LinkProblemTicketTx(ctx context.Context, tx pgx.Tx, problemID, ticketID, by string) (bool, error) {
-	if !validUUID(ticketID) {
+	if !uuidcheck.Valid(ticketID) {
 		return false, application.ErrNotFound
 	}
 	var byArg any
-	if validUUID(by) {
+	if uuidcheck.Valid(by) {
 		byArg = by
 	}
 	tag, err := tx.Exec(ctx, `
@@ -146,7 +147,7 @@ func (r *Repository) LinkProblemTicketTx(ctx context.Context, tx pgx.Tx, problem
 }
 
 func (r *Repository) UnlinkProblemTicketTx(ctx context.Context, tx pgx.Tx, problemID, ticketID string) error {
-	if !validUUID(ticketID) {
+	if !uuidcheck.Valid(ticketID) {
 		return application.ErrNotFound
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM servicedesk.problem_tickets WHERE problem_id = $1::uuid AND ticket_id = $2::uuid`, problemID, ticketID); err != nil {
@@ -181,7 +182,7 @@ func (r *Repository) ProblemsOfTicket(ctx context.Context, ticketID string) ([]a
 }
 
 func (r *Repository) problemsOfTicket(ctx context.Context, ticketID string, knownOnly bool) ([]application.Problem, error) {
-	if !validUUID(ticketID) {
+	if !uuidcheck.Valid(ticketID) {
 		return []application.Problem{}, nil
 	}
 	filter := ""
@@ -209,7 +210,7 @@ func (r *Repository) problemsOfTicket(ctx context.Context, ticketID string, know
 // VisibleProblemCounts implements application.ProblemStore.
 func (r *Repository) VisibleProblemCounts(ctx context.Context, problemIDs []string, scope application.TicketScope) (map[string]int, error) {
 	out := map[string]int{}
-	ids := validUUIDs(problemIDs)
+	ids := uuidcheck.Filter(problemIDs)
 	if len(ids) == 0 {
 		return out, nil
 	}

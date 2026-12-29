@@ -16,6 +16,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // MCPClient is one allowlisted OAuth client of the Turaco MCP server (design M3). It is a public client: there is
@@ -216,7 +217,7 @@ func (s *Service) UpdateMCPClient(ctx context.Context, c Caller, id string, expe
 	if expected == nil {
 		return MCPClient{}, invalid("expectedVersion is required")
 	}
-	if !uuidRE.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return MCPClient{}, ErrNotFound
 	}
 	in, err := in.normalize()

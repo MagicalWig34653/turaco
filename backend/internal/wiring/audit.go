@@ -2,7 +2,6 @@ package wiring
 
 import (
 	"context"
-	"regexp"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -13,6 +12,7 @@ import (
 	sdpublic "github.com/MagicalWig34653/turaco/backend/internal/modules/servicedesk/public"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/authorization/roles"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // AuditResolvers labels audit actors and targets with display names. Only names come back (Organization's public
@@ -48,15 +48,13 @@ func (n nameResolver) Names(ctx context.Context, ids []string) (map[string]strin
 	return n.names(ctx, ids)
 }
 
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
 // uuidOnly drops ids that are not UUIDs before the lookup: audit target ids are free text for some events and a
 // malformed id must not fail the whole batch.
 func uuidOnly(f func(ctx context.Context, ids []string) (map[string]string, error)) func(ctx context.Context, ids []string) (map[string]string, error) {
 	return func(ctx context.Context, ids []string) (map[string]string, error) {
 		valid := make([]string, 0, len(ids))
 		for _, id := range ids {
-			if uuidPattern.MatchString(id) {
+			if uuidcheck.Valid(id) {
 				valid = append(valid, id)
 			}
 		}

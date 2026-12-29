@@ -13,6 +13,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/permissions"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Service implements role and role-assignment operations. Every mutation runs
@@ -193,7 +194,7 @@ func (s *Service) ListRoles(ctx context.Context) ([]Role, error) {
 
 // GetRole returns one role; ErrNotFound for unknown or malformed ids.
 func (s *Service) GetRole(ctx context.Context, id string) (Role, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Role{}, ErrNotFound
 	}
 	return loadRole(ctx, s.pool, "r.id = $1", id)
@@ -245,7 +246,7 @@ func (s *Service) CreateRole(ctx context.Context, actor audit.Actor, correlation
 		}
 		tmpl = t
 	}
-	if in.CloneFromRoleID != "" && !uuidPattern.MatchString(in.CloneFromRoleID) {
+	if in.CloneFromRoleID != "" && !uuidcheck.Valid(in.CloneFromRoleID) {
 		return Role{}, ErrNotFound
 	}
 	var out Role
@@ -338,7 +339,7 @@ func (s *Service) UpdateRole(ctx context.Context, actor audit.Actor, correlation
 	if err := validateActor(actor, correlationID); err != nil {
 		return Role{}, err
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Role{}, ErrNotFound
 	}
 	if err := requireVersion(in.ExpectedVersion); err != nil {
@@ -401,7 +402,7 @@ func (s *Service) SetRolePermissions(ctx context.Context, actor audit.Actor, cor
 	if err := validateActor(actor, correlationID); err != nil {
 		return Role{}, err
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Role{}, ErrNotFound
 	}
 	if err := requireVersion(in.ExpectedVersion); err != nil {
@@ -484,7 +485,7 @@ func (s *Service) DeleteRole(ctx context.Context, actor audit.Actor, correlation
 	if err := validateActor(actor, correlationID); err != nil {
 		return err
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return ErrNotFound
 	}
 	if err := requireVersion(expectedVersion); err != nil {

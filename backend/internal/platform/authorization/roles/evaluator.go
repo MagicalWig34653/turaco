@@ -13,6 +13,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/authorization"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/permissions"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Evaluator evaluates the effective permissions of a User per request
@@ -77,7 +78,7 @@ const grantsSQL = `
 	ORDER BY a.id`
 
 func (e *Evaluator) load(ctx context.Context, q querier, userID string) (grants []grant, local, external bool, err error) {
-	if !uuidPattern.MatchString(userID) {
+	if !uuidcheck.Valid(userID) {
 		return nil, false, false, nil
 	}
 	groupIDs, err := e.groups.GroupIDsOfUser(ctx, userID)

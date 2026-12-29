@@ -16,6 +16,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Service performs Security operations. Audit actions are security.advisory.<operation> (created,
@@ -50,7 +51,6 @@ func (s *Service) WithClock(now func() time.Time) *Service {
 }
 
 var (
-	uuidPattern   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	sourcePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,39}$`)
 )
 
@@ -197,7 +197,7 @@ func enqueueMatch(ctx context.Context, q jobs.Querier, advisoryID string) error 
 
 // lockAdvisory locks an Advisory, checks the version and that the status is one of from.
 func (s *Service) lockAdvisory(ctx context.Context, tx pgx.Tx, id string, expected int, op string, from ...string) (Advisory, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Advisory{}, ErrNotFound
 	}
 	cur, err := s.store.LockAdvisoryTx(ctx, tx, strings.ToLower(id))
@@ -215,7 +215,7 @@ func (s *Service) lockAdvisory(ctx context.Context, tx pgx.Tx, id string, expect
 
 // lockFinding locks a Finding, checks the version and that the status is one of from.
 func (s *Service) lockFinding(ctx context.Context, tx pgx.Tx, id string, expected int, op string, from ...string) (Finding, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Finding{}, ErrNotFound
 	}
 	cur, err := s.store.LockFindingTx(ctx, tx, strings.ToLower(id))

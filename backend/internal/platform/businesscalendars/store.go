@@ -10,13 +10,15 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/scheduling"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var (
@@ -27,7 +29,6 @@ var (
 	ErrCalendarInUse    = errors.New("calendar used by active SLA policy")
 )
 var calendarKey = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
-var calendarID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 type Interval = scheduling.Interval
 type BusinessCalendar = scheduling.BusinessCalendar
@@ -119,7 +120,7 @@ func scanCalendar(row pgx.Row) (Calendar, error) {
 	return c, err
 }
 func (s *CalendarStore) Get(ctx context.Context, id string) (Calendar, error) {
-	if !calendarID.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Calendar{}, ErrCalendarNotFound
 	}
 	c, err := scanCalendar(s.pool.QueryRow(ctx, `SELECT id::text,key,name,timezone,weekly_hours,status,version,created_at,updated_at FROM platform.business_calendars WHERE id=$1`, id))
@@ -173,7 +174,7 @@ func (s *CalendarStore) Create(ctx context.Context, in CalendarInput, actor, cor
 // mutate locks a calendar and requires its version for every state change.
 func (s *CalendarStore) mutate(ctx context.Context, id string, expected int, actor, corr, action string, change func(context.Context, pgx.Tx, *Calendar) (bool, error)) (Calendar, error) {
 	var empty Calendar
-	if !calendarID.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return empty, ErrCalendarNotFound
 	}
 	tx, err := s.pool.Begin(ctx)

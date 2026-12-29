@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // WorkDirectoryStore is the storage port behind the work-directory contract
@@ -85,18 +87,8 @@ func (w *WorkDirectory) SearchActiveLocations(ctx context.Context, query string,
 
 func NewWorkDirectory(store WorkDirectoryStore) *WorkDirectory { return &WorkDirectory{store: store} }
 
-func validIDs(in []string) []string {
-	var out []string
-	for _, id := range in {
-		if subjectUUID.MatchString(id) {
-			out = append(out, id)
-		}
-	}
-	return out
-}
-
 func (w *WorkDirectory) ActiveUsers(ctx context.Context, ids []string) (map[string]bool, error) {
-	valid := validIDs(ids)
+	valid := uuidcheck.Filter(ids)
 	if len(valid) == 0 {
 		return map[string]bool{}, nil
 	}
@@ -111,7 +103,7 @@ type employeeStore interface {
 // ActiveEmployees returns id -> true for each id that is an active internal employee account. A store without the
 // capability answers nobody, so a caller that needs employees never trusts an unchecked account.
 func (w *WorkDirectory) ActiveEmployees(ctx context.Context, ids []string) (map[string]bool, error) {
-	valid := validIDs(ids)
+	valid := uuidcheck.Filter(ids)
 	es, ok := w.store.(employeeStore)
 	if len(valid) == 0 || !ok {
 		return map[string]bool{}, nil
@@ -135,7 +127,7 @@ type externalStore interface {
 // ActiveExternals returns id -> true for each id that is an active external account whose access has not ended. A
 // store without the capability answers nobody.
 func (w *WorkDirectory) ActiveExternals(ctx context.Context, ids []string) (map[string]bool, error) {
-	valid := validIDs(ids)
+	valid := uuidcheck.Filter(ids)
 	es, ok := w.store.(externalStore)
 	if len(valid) == 0 || !ok {
 		return map[string]bool{}, nil
@@ -156,7 +148,7 @@ func (w *WorkDirectory) SearchExternals(ctx context.Context, text string, limit 
 
 // PrimaryLocationIDs returns user id -> primary Location id for Users that have one (empty when the store cannot say).
 func (w *WorkDirectory) PrimaryLocationIDs(ctx context.Context, ids []string) (map[string]string, error) {
-	valid := validIDs(ids)
+	valid := uuidcheck.Filter(ids)
 	ls, ok := w.store.(interface {
 		PrimaryLocationIDs(ctx context.Context, ids []string) (map[string]string, error)
 	})
@@ -178,7 +170,7 @@ func (w *WorkDirectory) SearchUserIDs(ctx context.Context, text string, limit in
 }
 
 func (w *WorkDirectory) UserNames(ctx context.Context, ids []string) (map[string]string, error) {
-	valid := validIDs(ids)
+	valid := uuidcheck.Filter(ids)
 	if len(valid) == 0 {
 		return map[string]string{}, nil
 	}
@@ -186,7 +178,7 @@ func (w *WorkDirectory) UserNames(ctx context.Context, ids []string) (map[string
 }
 
 func (w *WorkDirectory) ActiveTeams(ctx context.Context, ids []string) (map[string]bool, error) {
-	valid := validIDs(ids)
+	valid := uuidcheck.Filter(ids)
 	if len(valid) == 0 {
 		return map[string]bool{}, nil
 	}
@@ -194,7 +186,7 @@ func (w *WorkDirectory) ActiveTeams(ctx context.Context, ids []string) (map[stri
 }
 
 func (w *WorkDirectory) TeamNames(ctx context.Context, ids []string) (map[string]string, error) {
-	valid := validIDs(ids)
+	valid := uuidcheck.Filter(ids)
 	if len(valid) == 0 {
 		return map[string]string{}, nil
 	}
@@ -202,7 +194,7 @@ func (w *WorkDirectory) TeamNames(ctx context.Context, ids []string) (map[string
 }
 
 func (w *WorkDirectory) ActiveLocations(ctx context.Context, ids []string) (map[string]bool, error) {
-	valid := validIDs(ids)
+	valid := uuidcheck.Filter(ids)
 	if len(valid) == 0 {
 		return map[string]bool{}, nil
 	}
@@ -210,7 +202,7 @@ func (w *WorkDirectory) ActiveLocations(ctx context.Context, ids []string) (map[
 }
 
 func (w *WorkDirectory) LocationNames(ctx context.Context, ids []string) (map[string]string, error) {
-	valid := validIDs(ids)
+	valid := uuidcheck.Filter(ids)
 	if len(valid) == 0 {
 		return map[string]string{}, nil
 	}
@@ -218,14 +210,14 @@ func (w *WorkDirectory) LocationNames(ctx context.Context, ids []string) (map[st
 }
 
 func (w *WorkDirectory) CurrentTeamIDs(ctx context.Context, userID string) ([]string, error) {
-	if !subjectUUID.MatchString(userID) {
+	if !uuidcheck.Valid(userID) {
 		return []string{}, nil
 	}
 	return w.store.CurrentTeamIDs(ctx, userID)
 }
 
 func (w *WorkDirectory) CurrentMemberIDs(ctx context.Context, teamID string) ([]string, error) {
-	if !subjectUUID.MatchString(teamID) {
+	if !uuidcheck.Valid(teamID) {
 		return []string{}, nil
 	}
 	return w.store.CurrentMemberIDs(ctx, teamID)
@@ -234,7 +226,7 @@ func (w *WorkDirectory) CurrentMemberIDs(ctx context.Context, teamID string) ([]
 // MembershipIntervals returns who belonged to the Team when, for intervals overlapping [from, to). An inactive or
 // unknown Team has none. ErrTooManyIntervals when the history exceeds MaxMembershipIntervals.
 func (w *WorkDirectory) MembershipIntervals(ctx context.Context, teamID string, from, to time.Time) ([]MembershipInterval, error) {
-	if !subjectUUID.MatchString(teamID) {
+	if !uuidcheck.Valid(teamID) {
 		return []MembershipInterval{}, nil
 	}
 	out, err := w.store.MembershipIntervals(ctx, teamID, from, to)
@@ -248,7 +240,7 @@ func (w *WorkDirectory) MembershipIntervals(ctx context.Context, teamID string, 
 }
 
 func (w *WorkDirectory) Contacts(ctx context.Context, ids []string) (map[string]Contact, error) {
-	valid := validIDs(ids)
+	valid := uuidcheck.Filter(ids)
 	if len(valid) == 0 {
 		return map[string]Contact{}, nil
 	}
@@ -256,7 +248,7 @@ func (w *WorkDirectory) Contacts(ctx context.Context, ids []string) (map[string]
 }
 
 func (w *WorkDirectory) ManagerIDs(ctx context.Context, userIDs []string) (map[string]string, error) {
-	valid := validIDs(userIDs)
+	valid := uuidcheck.Filter(userIDs)
 	if len(valid) == 0 {
 		return map[string]string{}, nil
 	}

@@ -20,6 +20,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Turaco acts as an OAuth authorization server for exactly one protected resource, the MCP endpoint (ADR-0039,
@@ -161,7 +162,7 @@ func (s *Service) consentGate(ctx context.Context, c Caller) error {
 	if _, err := s.MCPOpen(ctx); err != nil {
 		return err
 	}
-	if c.UserID == "" || c.TenantID != s.cfg.TenantID || !uuidRE.MatchString(c.SessionID) || !c.Has(PermUse) {
+	if c.UserID == "" || c.TenantID != s.cfg.TenantID || !uuidcheck.Valid(c.SessionID) || !c.Has(PermUse) {
 		return ErrForbidden
 	}
 	return nil
@@ -689,7 +690,7 @@ func (s *Service) RevokeMCPGrant(ctx context.Context, c Caller, id string) error
 	if c.UserID == "" || c.TenantID == "" {
 		return ErrForbidden
 	}
-	if !uuidRE.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return ErrNotFound
 	}
 	return s.store.inTx(ctx, func(tx pgx.Tx) error {
@@ -710,7 +711,7 @@ func (s *Service) RevokeUserMCPGrants(ctx context.Context, c Caller, userID stri
 	if err := s.requireAdmin(c, true); err != nil {
 		return 0, err
 	}
-	if !uuidRE.MatchString(userID) {
+	if !uuidcheck.Valid(userID) {
 		return 0, ErrNotFound
 	}
 	count := 0

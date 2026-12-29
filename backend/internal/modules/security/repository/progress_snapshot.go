@@ -2,16 +2,19 @@ package repository
 
 import (
 	"context"
-	"github.com/MagicalWig34653/turaco/backend/internal/modules/security/application"
-	"github.com/jackc/pgx/v5"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/modules/security/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // ProgressSnapshot reads Security's counts and bounded Finding IDs in one snapshot.
 func (r *Repository) ProgressSnapshot(ctx context.Context, id string) (application.Advisory, application.FindingAggregate, []string, bool, error) {
 	var a application.Advisory
 	out := application.FindingAggregate{ByStatus: map[string]int{}, ByConfidence: map[string]int{}}
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return a, out, nil, false, application.ErrNotFound
 	}
 	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})

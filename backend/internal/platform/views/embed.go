@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Embedding contract for modules that build on a Saved View (Task Boards, F13 slice Q-D). The module keeps its own
@@ -53,7 +54,7 @@ func (s *Service) Resolve(ctx context.Context, c Caller, id string) (Resolved, e
 func (s *Service) ResolveMany(ctx context.Context, c Caller, ids []string) (map[string]Resolved, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if isUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}

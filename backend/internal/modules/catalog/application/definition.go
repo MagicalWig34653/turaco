@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Field types: the closed set a form may use.
@@ -49,9 +50,8 @@ const (
 )
 
 var (
-	fieldKey   = regexp.MustCompile(`^[a-z][a-zA-Z0-9]{0,39}$`)
-	optionVal  = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
-	uuidRegexp = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	fieldKey  = regexp.MustCompile(`^[a-z][a-zA-Z0-9]{0,39}$`)
+	optionVal = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 )
 
 // Option is one choice of a select field.
@@ -187,13 +187,13 @@ func (d *Definition) normalizeAndValidate() error {
 		n := 0
 		if a.ApproverUserID != nil {
 			n++
-			if !uuidRegexp.MatchString(*a.ApproverUserID) {
+			if !uuidcheck.Valid(*a.ApproverUserID) {
 				return invalid("approval step %d: approverUserId must be a user id", i+1)
 			}
 		}
 		if a.ApproverTeamID != nil {
 			n++
-			if !uuidRegexp.MatchString(*a.ApproverTeamID) {
+			if !uuidcheck.Valid(*a.ApproverTeamID) {
 				return invalid("approval step %d: approverTeamId must be a team id", i+1)
 			}
 		}
@@ -210,7 +210,7 @@ func (d *Definition) normalizeAndValidate() error {
 			if a.Approver != "manager" {
 				return invalid("approval step %d: fallbackTeamId is only valid together with approver manager", i+1)
 			}
-			if !uuidRegexp.MatchString(*a.FallbackTeamID) {
+			if !uuidcheck.Valid(*a.FallbackTeamID) {
 				return invalid("approval step %d: fallbackTeamId must be a team id", i+1)
 			}
 		}
@@ -234,7 +234,7 @@ func (d *Definition) normalizeAndValidate() error {
 		default:
 			return invalid("task %d: priority must be low, normal, high or urgent", i+1)
 		}
-		if t.AssignedUserID != nil && !uuidRegexp.MatchString(*t.AssignedUserID) || t.AssignedTeamID != nil && !uuidRegexp.MatchString(*t.AssignedTeamID) {
+		if t.AssignedUserID != nil && !uuidcheck.Valid(*t.AssignedUserID) || t.AssignedTeamID != nil && !uuidcheck.Valid(*t.AssignedTeamID) {
 			return invalid("task %d: assignees must be user or team ids", i+1)
 		}
 		if t.DueAfterHours != nil && (*t.DueAfterHours < 1 || *t.DueAfterHours > maxDueAfterHours) {
@@ -299,7 +299,7 @@ func (f *Field) validateType() error {
 		if (f.CategoryID == "") == (len(f.ProductIDs) == 0) {
 			return invalid("field %q: a product field needs exactly one of categoryId and productIds", f.Key)
 		}
-		if f.CategoryID != "" && !uuidRegexp.MatchString(f.CategoryID) {
+		if f.CategoryID != "" && !uuidcheck.Valid(f.CategoryID) {
 			return invalid("field %q: categoryId must be a category id", f.Key)
 		}
 		if len(f.ProductIDs) > MaxProductChoices {
@@ -307,7 +307,7 @@ func (f *Field) validateType() error {
 		}
 		seen := map[string]struct{}{}
 		for _, id := range f.ProductIDs {
-			if !uuidRegexp.MatchString(id) {
+			if !uuidcheck.Valid(id) {
 				return invalid("field %q: productIds must be product ids", f.Key)
 			}
 			if _, dup := seen[id]; dup {

@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
 )
 
@@ -44,8 +45,7 @@ var (
 const (
 	maxTitleLength = 200
 	maxBodyLength  = 10000
-	DefaultLimit   = 50
-	MaxLimit       = 200
+	MaxLimit       = paging.MaxLimit
 )
 
 func contains(set []string, v string) bool {
@@ -135,20 +135,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is cursor pagination in the shared list order.
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page; NextCursor is empty on the last page.
 type Result struct {

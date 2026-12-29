@@ -13,6 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/security/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores Advisories, criteria, Findings and their transitions.
@@ -24,23 +26,6 @@ func New(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
 
 func (r *Repository) InTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, r.pool, fn)
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, ch := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if ch != '-' {
-				return false
-			}
-		case !(ch >= '0' && ch <= '9' || ch >= 'a' && ch <= 'f' || ch >= 'A' && ch <= 'F'):
-			return false
-		}
-	}
-	return true
 }
 
 func isUnique(err error) bool {
@@ -94,7 +79,7 @@ func (r *Repository) LockAdvisorySourceTx(ctx context.Context, tx pgx.Tx, source
 }
 
 func (r *Repository) LockAdvisoryTx(ctx context.Context, tx pgx.Tx, id string) (application.Advisory, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Advisory{}, application.ErrNotFound
 	}
 	a, err := scanAdvisory(tx.QueryRow(ctx, `SELECT `+advisoryCols+` FROM security.advisories WHERE id = $1::uuid FOR UPDATE`, id))
@@ -130,7 +115,7 @@ func (r *Repository) RecordMatchTx(ctx context.Context, tx pgx.Tx, id string, m 
 }
 
 func (r *Repository) GetAdvisory(ctx context.Context, id string) (application.Advisory, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Advisory{}, application.ErrNotFound
 	}
 	a, err := scanAdvisory(r.pool.QueryRow(ctx, `SELECT `+advisoryCols+` FROM security.advisories WHERE id = $1::uuid`, id))
@@ -175,13 +160,13 @@ func (r *Repository) ListAdvisories(ctx context.Context, f application.AdvisoryF
 		add("severity = $%d", f.Severity)
 	}
 	if f.Query != "" {
-		q := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.ToLower(f.Query)) + "%"
+		q := "%" + database.EscapeLike(strings.ToLower(f.Query)) + "%"
 		args = append(args, q)
 		n := len(args)
 		conds = append(conds, fmt.Sprintf("(lower(title) LIKE $%d OR lower(reference) LIKE $%d OR lower(coalesce(external_id, '')) LIKE $%d)", n, n, n))
 	}
 	if f.Page.Cursor != "" {
-		if !validUUID(f.Page.Cursor) {
+		if !uuidcheck.Valid(f.Page.Cursor) {
 			return application.Result[application.Advisory]{}, application.ErrInvalidCursor
 		}
 		add("id < $%d::uuid", f.Page.Cursor)
@@ -333,7 +318,7 @@ func (r *Repository) transitions(ctx context.Context, table, subjectCol, id stri
 	args := []any{id}
 	cond := ""
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result[application.Transition]{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -475,7 +460,7 @@ func (r *Repository) LockFindingsByIDsTx(ctx context.Context, tx pgx.Tx, ids []s
 }
 
 func (r *Repository) LockFindingTx(ctx context.Context, tx pgx.Tx, id string) (application.Finding, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Finding{}, application.ErrNotFound
 	}
 	f, err := scanFinding(tx.QueryRow(ctx, `SELECT `+findingCols+` FROM security.vulnerability_findings WHERE id = $1::uuid FOR UPDATE`, id))
@@ -557,7 +542,7 @@ func (r *Repository) ObserveFindingsTx(ctx context.Context, tx pgx.Tx, findings 
 }
 
 func (r *Repository) GetFinding(ctx context.Context, id string) (application.Finding, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Finding{}, application.ErrNotFound
 	}
 	f, err := scanFinding(r.pool.QueryRow(ctx, `SELECT `+findingCols+` FROM security.vulnerability_findings WHERE id = $1::uuid`, id))
@@ -581,7 +566,7 @@ func (r *Repository) ListFindings(ctx context.Context, f application.FindingFilt
 		add("confidence = $%d", f.Confidence)
 	}
 	if f.Page.Cursor != "" {
-		if !validUUID(f.Page.Cursor) {
+		if !uuidcheck.Valid(f.Page.Cursor) {
 			return application.Result[application.Finding]{}, application.ErrInvalidCursor
 		}
 		add("id < $%d::uuid", f.Page.Cursor)

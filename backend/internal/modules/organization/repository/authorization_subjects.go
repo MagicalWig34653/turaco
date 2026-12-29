@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/organization/application"
@@ -334,7 +336,7 @@ func (r *Repository) SearchExternals(ctx context.Context, text string, limit int
 		FROM organization.users u JOIN organization.external_parties p ON p.id = u.external_party_id
 		WHERE u.status = 'active' AND u.account_kind = 'external' AND u.access_expires_at > now() AND p.active
 		  AND lower(u.display_name) LIKE '%' || lower($1) || '%' ESCAPE '\'
-		ORDER BY lower(u.display_name), u.id LIMIT $2`, prefixPattern(text), limit)
+		ORDER BY lower(u.display_name), u.id LIMIT $2`, database.EscapeLike(text), limit)
 	if err != nil {
 		return nil, fmt.Errorf("search externals: %w", err)
 	}
@@ -372,7 +374,7 @@ func (r *Repository) PrimaryLocationIDs(ctx context.Context, ids []string) (map[
 // name. The text is escaped; the trigram indexes serve texts of 3 or more characters.
 func (r *Repository) SearchUserIDs(ctx context.Context, text string, limit int) ([]string, error) {
 	rows, err := r.pool.Query(ctx, `SELECT id::text FROM organization.users
-		WHERE display_name ILIKE '%' || $1 || '%' OR primary_email ILIKE '%' || $1 || '%' ORDER BY display_name, id LIMIT $2`, prefixPattern(text), limit)
+		WHERE display_name ILIKE '%' || $1 || '%' OR primary_email ILIKE '%' || $1 || '%' ORDER BY display_name, id LIMIT $2`, database.EscapeLike(text), limit)
 	if err != nil {
 		return nil, fmt.Errorf("search users: %w", err)
 	}

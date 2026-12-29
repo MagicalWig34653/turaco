@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 )
 
 // Article statuses and audiences.
@@ -21,12 +22,10 @@ const (
 
 	AudienceInternal = "internal"
 	AudienceEmployee = "employee"
-
-	DefaultLimit = 50
-	MaxLimit     = 200
-	maxTitle     = 200
-	maxSummary   = 500
-	maxBody      = 20000
+	MaxLimit         = paging.MaxLimit
+	maxTitle         = 200
+	maxSummary       = 500
+	maxBody          = 20000
 )
 
 // Article is a piece of reusable knowledge.
@@ -97,20 +96,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is keyset pagination over the UUIDv7 primary key (newest first) or, for a search, by rank position.
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page; NextCursor is empty on the last page and for searches.
 type Result struct {

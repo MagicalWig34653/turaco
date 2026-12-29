@@ -11,6 +11,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/notifications"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // SoftwareApprovalCategory tells the holders of software.approve that a Software Version awaits approval.
@@ -93,7 +94,7 @@ func (n *SoftwareNotifications) OnApprovalRequested(ctx context.Context, tx pgx.
 	if err := json.Unmarshal(ev.Payload, &p); err != nil {
 		return events.Permanent(fmt.Errorf("decode %s payload: %w", ev.EventType, err))
 	}
-	if !validUUID(p.VersionID) || p.After != "" && !validUUID(p.After) {
+	if !uuidcheck.Valid(p.VersionID) || p.After != "" && !uuidcheck.Valid(p.After) {
 		return events.Permanent(fmt.Errorf("invalid ids in %s", ev.EventType))
 	}
 	v, err := n.store.GetSoftwareVersion(ctx, strings.ToLower(p.VersionID))

@@ -11,6 +11,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/endpoints/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/externalrefs"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // ---- software products ----
@@ -75,7 +76,7 @@ func (r *Repository) ListSoftwareProducts(ctx context.Context, f application.Sof
 		add("approval_status = $%d", f.Status)
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.SoftwareProductResult{}, application.ErrInvalidCursor
 		}
 		add("id > $%d::uuid", page.Cursor)
@@ -253,7 +254,7 @@ func (r *Repository) ListSoftwareVersions(ctx context.Context, f application.Sof
 		add("v.software_product_id = $%d::uuid", f.ProductID)
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.SoftwareVersionResult{}, application.ErrInvalidCursor
 		}
 		add("v.id > $%d::uuid", page.Cursor)
@@ -451,7 +452,7 @@ func (r *Repository) ListSoftwarePackages(ctx context.Context, f application.Sof
 		add("software_version_id = $%d::uuid", f.VersionID)
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.SoftwarePackageResult{}, application.ErrInvalidCursor
 		}
 		add("id > $%d::uuid", page.Cursor)

@@ -4,16 +4,12 @@ package public
 
 import (
 	"context"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/security/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
-
-// ReadScope selects the fields the caller may show. Zero scope exposes only
-// reference/state for Advisories and the review date for RiskReviewsDue.
-var cursorIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 type ReadScope struct {
 	IncludeDetails bool
@@ -103,7 +99,7 @@ func (a *Advisories) RiskReviewsDuePage(ctx context.Context, scope ReadScope) (R
 	afterID := ""
 	if scope.Cursor != "" {
 		parts := strings.Split(scope.Cursor, "/")
-		if len(parts) != 2 || !cursorIDPattern.MatchString(parts[1]) {
+		if len(parts) != 2 || !uuidcheck.Valid(parts[1]) {
 			return out, application.ErrInvalidCursor
 		}
 		var err error

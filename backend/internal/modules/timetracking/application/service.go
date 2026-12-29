@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -12,6 +11,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Service performs Time Tracking operations. Audit actions are timetracking.entry.created|updated|deleted,
@@ -37,12 +37,11 @@ func (s *Service) WithClock(now func() time.Time) *Service {
 }
 
 var (
-	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	systemActor = audit.SystemActor("timetracking-retention")
 )
 
 func checkID(id string) (string, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return "", invalid("ids must be UUIDs")
 	}
 	return strings.ToLower(id), nil

@@ -13,6 +13,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/tasks/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Caller identifies who creates or changes tasks and the request/operation
@@ -67,7 +68,6 @@ var ErrAssigneeInvalid = application.ErrAssigneeInvalid
 type InvalidInputError = application.InvalidInputError
 
 var contextType = regexp.MustCompile(`^[a-z][a-z_]{1,39}$`)
-var contextIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // Creator creates and reads tasks for other modules.
 type Creator struct {
@@ -114,7 +114,7 @@ func (c *Creator) SummaryByContexts(ctx context.Context, typ string, ids []strin
 		return ContextSummary{}, &InvalidInputError{Message: "invalid task context"}
 	}
 	for _, id := range ids {
-		if !contextIDPattern.MatchString(id) {
+		if !uuidcheck.Valid(id) {
 			return ContextSummary{}, &InvalidInputError{Message: "invalid task context id"}
 		}
 	}
@@ -141,7 +141,7 @@ func (c *Creator) ByContextInTx(ctx context.Context, tx pgx.Tx, contextType, con
 }
 
 func (c *Creator) byContext(ctx context.Context, tx pgx.Tx, typ, contextID string, limit int) ([]Task, error) {
-	if !c.owns(typ) || !contextIDPattern.MatchString(contextID) || limit < 1 || limit > 500 {
+	if !c.owns(typ) || !uuidcheck.Valid(contextID) || limit < 1 || limit > 500 {
 		return nil, &InvalidInputError{Message: "invalid task context or limit"}
 	}
 	reader, ok := c.store.(ContextReader)
@@ -186,7 +186,7 @@ func (c *Creator) CreateInTx(ctx context.Context, tx pgx.Tx, caller Caller, in C
 	if caller.CorrelationID == "" {
 		return "", errors.New("tasks: correlation id is required")
 	}
-	if !c.owns(in.ContextType) || !contextIDPattern.MatchString(in.ContextID) {
+	if !c.owns(in.ContextType) || !uuidcheck.Valid(in.ContextID) {
 		return "", &InvalidInputError{Message: "a task context needs a type and an id"}
 	}
 	n, err := application.NormalizeNewTask(application.TaskDraft{
@@ -218,7 +218,7 @@ func (c *Creator) CancelByContextInTx(ctx context.Context, tx pgx.Tx, caller Cal
 	if err := caller.Actor.Validate(); err != nil {
 		return 0, err
 	}
-	if !c.owns(contextType) || !contextIDPattern.MatchString(contextID) {
+	if !c.owns(contextType) || !uuidcheck.Valid(contextID) {
 		return 0, &InvalidInputError{Message: "invalid task context"}
 	}
 	return c.store.CancelByContextTx(ctx, tx, application.Caller{Actor: caller.Actor, CorrelationID: caller.CorrelationID}, contextType, contextID, reason)
@@ -248,7 +248,7 @@ func (c *Creator) OverdueByTwoTypes(ctx context.Context, typeA string, idsA []st
 		return 0, &InvalidInputError{Message: "invalid task context"}
 	}
 	for _, id := range append(append([]string{}, idsA...), idsB...) {
-		if !contextIDPattern.MatchString(id) {
+		if !uuidcheck.Valid(id) {
 			return 0, &InvalidInputError{Message: "invalid task context id"}
 		}
 	}

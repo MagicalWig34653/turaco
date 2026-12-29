@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/servicedesk/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var _ application.WorkStore = (*Repository)(nil)
@@ -44,13 +45,13 @@ func workWhere(q application.WorkQuery) (string, []any) {
 
 // WorkTickets implements application.WorkStore.
 func (r *Repository) WorkTickets(ctx context.Context, q application.WorkQuery) ([]application.WorkRow, error) {
-	if !validUUID(q.UserID) {
+	if !uuidcheck.Valid(q.UserID) {
 		return []application.WorkRow{}, nil
 	}
 	where, args := workWhere(q)
 	due := workDue(q.SLA)
 	if q.AfterID != "" {
-		if !validUUID(q.AfterID) {
+		if !uuidcheck.Valid(q.AfterID) {
 			return nil, application.ErrInvalidCursor
 		}
 		args = append(args, q.AfterRank, q.AfterID)
@@ -84,7 +85,7 @@ func (r *Repository) WorkTickets(ctx context.Context, q application.WorkQuery) (
 
 // WorkCount implements application.WorkStore: at most limit+1 rows are read.
 func (r *Repository) WorkCount(ctx context.Context, q application.WorkQuery, limit int) (int, error) {
-	if !validUUID(q.UserID) {
+	if !uuidcheck.Valid(q.UserID) {
 		return 0, nil
 	}
 	where, args := workWhere(q)

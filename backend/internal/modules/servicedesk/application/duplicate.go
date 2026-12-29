@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Duplicate handling: an explicit lifecycle operation, not a generic status update. Marking a ticket as the duplicate
@@ -48,7 +50,7 @@ func (s *Service) MarkDuplicate(ctx context.Context, c Caller, p Principal, id s
 		return Ticket{}, err
 	}
 	targetID = strings.ToLower(strings.TrimSpace(targetID))
-	if !uuidPattern.MatchString(targetID) {
+	if !uuidcheck.Valid(targetID) {
 		return Ticket{}, invalid("duplicateOfTicketId must be a ticket id")
 	}
 	if strings.EqualFold(targetID, id) {

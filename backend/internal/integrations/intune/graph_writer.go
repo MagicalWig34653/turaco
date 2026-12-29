@@ -5,16 +5,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/MagicalWig34653/turaco/backend/internal/platform/health"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
 
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/health"
+
 	"github.com/MagicalWig34653/turaco/backend/internal/integrations/microsoft"
 	"github.com/MagicalWig34653/turaco/backend/internal/integrations/providerstatus"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // GraphWriter is the Microsoft Graph implementation of AssignmentWriter (Mode real, status unverified until a
@@ -49,8 +50,6 @@ func NewGraphWriter(g *microsoft.Graph) *GraphWriter { return &GraphWriter{g: g}
 func (w *GraphWriter) Mode() health.Mode { return health.ModeReal }
 
 func (w *GraphWriter) Status() providerstatus.Snapshot { return w.g.Status() }
-
-var guidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // SetRingAssignment implements AssignmentWriter.
 func (w *GraphWriter) SetRingAssignment(ctx context.Context, op RingAssignmentOp) error {
@@ -215,7 +214,7 @@ func (w *GraphWriter) findGroup(ctx context.Context, name string) (string, bool,
 	case 0:
 		return "", false, nil
 	case 1:
-		if !guidPattern.MatchString(ids[0]) {
+		if !uuidcheck.Valid(ids[0]) {
 			return "", false, fmt.Errorf("%w: find group: unexpected group id", ErrPermanent)
 		}
 		return ids[0], true, nil
@@ -236,7 +235,7 @@ func (w *GraphWriter) createGroup(ctx context.Context, name string) (string, err
 	if _, err := w.g.Call(ctx, microsoft.Request{Method: http.MethodPost, Target: "/v1.0/groups", Body: body}, &out); err != nil {
 		return "", classify("create group", err)
 	}
-	if !guidPattern.MatchString(out.ID) {
+	if !uuidcheck.Valid(out.ID) {
 		return "", fmt.Errorf("%w: create group: unexpected group id", ErrPermanent)
 	}
 	return out.ID, nil
@@ -312,7 +311,7 @@ func (w *GraphWriter) resolveDevices(ctx context.Context, managedIDs []string) (
 			return nil, classify("resolve device", err)
 		}
 		aad := strings.ToLower(strings.TrimSpace(md.AzureADDeviceID))
-		if !guidPattern.MatchString(aad) || aad == "00000000-0000-0000-0000-000000000000" {
+		if !uuidcheck.Valid(aad) || aad == "00000000-0000-0000-0000-000000000000" {
 			return nil, fmt.Errorf("%w: a device has no Entra device id", ErrPermanent)
 		}
 		var ids []string
@@ -320,7 +319,7 @@ func (w *GraphWriter) resolveDevices(ctx context.Context, managedIDs []string) (
 			var d struct {
 				ID string `json:"id"`
 			}
-			if json.Unmarshal(raw, &d) == nil && guidPattern.MatchString(d.ID) {
+			if json.Unmarshal(raw, &d) == nil && uuidcheck.Valid(d.ID) {
 				ids = append(ids, strings.ToLower(d.ID))
 			}
 			return nil

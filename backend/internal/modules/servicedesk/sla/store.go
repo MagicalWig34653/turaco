@@ -10,12 +10,14 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
-	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
-	"github.com/MagicalWig34653/turaco/backend/internal/platform/scheduling"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/scheduling"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var (
@@ -26,7 +28,6 @@ var (
 	ErrKeyTaken = errors.New("SLA policy key taken")
 )
 var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 var waitingReasons = []string{"customer", "vendor", "external_service", "scheduled_change", "hardware"}
 var priorities = []string{"low", "normal", "high", "urgent"}
 var kinds = []string{"first_response", "resolution"}
@@ -114,7 +115,7 @@ func targetsTx(ctx context.Context, tx pgx.Tx, id string) ([]Target, error) {
 	return out, rows.Err()
 }
 func (s *Store) Get(ctx context.Context, id string) (Policy, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Policy{}, ErrNotFound
 	}
 	p, err := scan(s.Pool.QueryRow(ctx, `SELECT `+columns+` FROM servicedesk.sla_policies WHERE id=$1`, id))
@@ -145,7 +146,7 @@ func validInput(in Input) bool {
 	if !validText(in.Name, 1, 80) || !validText(in.Description, 0, 2000) || in.WarningPercent < 50 || in.WarningPercent > 95 {
 		return false
 	}
-	if in.CalendarID != nil && !uuidPattern.MatchString(*in.CalendarID) {
+	if in.CalendarID != nil && !uuidcheck.Valid(*in.CalendarID) {
 		return false
 	}
 	seen := map[string]bool{}
@@ -213,7 +214,7 @@ func (s *Store) Create(ctx context.Context, in Input, actor, corr string) (Polic
 	return p, tx.Commit(ctx)
 }
 func (s *Store) mutate(ctx context.Context, id string, expected int, actor, corr, action string, change func(context.Context, pgx.Tx, *Policy) error) (Policy, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Policy{}, ErrNotFound
 	}
 	tx, err := s.Pool.Begin(ctx)
@@ -438,7 +439,7 @@ func (s *Store) ListQueues(ctx context.Context) ([]Queue, error) {
 	return out, rows.Err()
 }
 func (s *Store) SetQueuePolicy(ctx context.Context, id string, policyID *string, expected int, actor, corr string) (Queue, error) {
-	if !uuidPattern.MatchString(id) || policyID != nil && !uuidPattern.MatchString(*policyID) {
+	if !uuidcheck.Valid(id) || policyID != nil && !uuidcheck.Valid(*policyID) {
 		return Queue{}, ErrInvalid
 	}
 	tx, err := s.Pool.Begin(ctx)

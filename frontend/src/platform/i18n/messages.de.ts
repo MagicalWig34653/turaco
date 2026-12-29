@@ -1216,6 +1216,8 @@ export const de: Record<MessageKey, string> = {
   'firstAdmin.done': 'Die erste Administration wurde erstellt. Sie können sich jetzt anmelden.',
   'firstAdmin.signIn': 'Zur Anmeldung',
   'firstAdmin.unavailable': 'Die Einrichtung ist nicht verfügbar.',
+  'firstAdmin.error.token':
+    'Das Einrichtungstoken wurde nicht angenommen. Prüfen Sie es oder erzeugen Sie mit dem Befehl oben ein neues.',
   'firstAdmin.error.invalidRequest':
     'Prüfen Sie den Benutzer und die Entra-GUIDs und versuchen Sie es erneut.',
   'firstAdmin.error.userNotFound':

@@ -3,12 +3,13 @@ package application
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // AuthorizationSubjectStore is the storage port behind the authorization
@@ -66,8 +67,6 @@ func NewAuthorizationSubjects(store AuthorizationSubjectStore) *AuthorizationSub
 	return &AuthorizationSubjects{store: store}
 }
 
-var subjectUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
 // maxSubtreeRoots bounds one SubtreeIDs call; the evaluator passes the distinct scoped roots of one User, which is a
 // handful in practice.
 const maxSubtreeRoots = 1000
@@ -78,7 +77,7 @@ const maxSubtreeRoots = 1000
 func (s *AuthorizationSubjects) SubtreeIDs(ctx context.Context, rootIDs []string) ([]string, error) {
 	valid := make([]string, 0, len(rootIDs))
 	for _, id := range rootIDs {
-		if subjectUUID.MatchString(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, strings.ToLower(id))
 		}
 	}
@@ -102,7 +101,7 @@ func (s *AuthorizationSubjects) SubtreeIDs(ctx context.Context, rootIDs []string
 func (s *AuthorizationSubjects) LocationPaths(ctx context.Context, ids []string) (map[string][]LocationPathNode, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if subjectUUID.MatchString(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, strings.ToLower(id))
 		}
 	}
@@ -119,14 +118,14 @@ func (s *AuthorizationSubjects) LocationPaths(ctx context.Context, ids []string)
 // security review gate 1): a scoped role assignment holds the lock while it evaluates and writes, so a Location move,
 // creation or (de)activation waits for it and a move then counts it. A malformed id locks nothing and has no path.
 func (s *AuthorizationSubjects) LockLocationPath(ctx context.Context, tx pgx.Tx, id string) ([]LocationPathNode, error) {
-	if !subjectUUID.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return nil, nil
 	}
 	return s.store.LockLocationPath(ctx, tx, strings.ToLower(id))
 }
 
 func (s *AuthorizationSubjects) GroupIDsOfUser(ctx context.Context, userID string) ([]string, error) {
-	if !subjectUUID.MatchString(userID) {
+	if !uuidcheck.Valid(userID) {
 		return []string{}, nil
 	}
 	return s.store.GroupIDsOfUser(ctx, userID)
@@ -134,7 +133,7 @@ func (s *AuthorizationSubjects) GroupIDsOfUser(ctx context.Context, userID strin
 
 // IsExternalAccount reports whether the user is an external account; a malformed or unknown id is not.
 func (s *AuthorizationSubjects) IsExternalAccount(ctx context.Context, userID string) (bool, error) {
-	if !subjectUUID.MatchString(userID) {
+	if !uuidcheck.Valid(userID) {
 		return false, nil
 	}
 	return s.store.IsExternalAccount(ctx, userID)
@@ -142,7 +141,7 @@ func (s *AuthorizationSubjects) IsExternalAccount(ctx context.Context, userID st
 
 // IsLocalOriginAccount reports whether the user is a local account by origin; a malformed or unknown id is not.
 func (s *AuthorizationSubjects) IsLocalOriginAccount(ctx context.Context, userID string) (bool, error) {
-	if !subjectUUID.MatchString(userID) {
+	if !uuidcheck.Valid(userID) {
 		return false, nil
 	}
 	return s.store.IsLocalOriginAccount(ctx, userID)
@@ -152,7 +151,7 @@ func (s *AuthorizationSubjects) IsLocalOriginAccount(ctx context.Context, userID
 func (s *AuthorizationSubjects) GroupMemberUserIDs(ctx context.Context, groupIDs []string, limit int) ([]string, error) {
 	var valid []string
 	for _, id := range groupIDs {
-		if subjectUUID.MatchString(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -163,14 +162,14 @@ func (s *AuthorizationSubjects) GroupMemberUserIDs(ctx context.Context, groupIDs
 }
 
 func (s *AuthorizationSubjects) UserExists(ctx context.Context, id string) (bool, error) {
-	if !subjectUUID.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return false, nil
 	}
 	return s.store.UserExists(ctx, id)
 }
 
 func (s *AuthorizationSubjects) DirectoryGroupObserved(ctx context.Context, id string) (bool, error) {
-	if !subjectUUID.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return false, nil
 	}
 	return s.store.DirectoryGroupObserved(ctx, id)
@@ -180,7 +179,7 @@ func (s *AuthorizationSubjects) DisplayNames(ctx context.Context, userIDs, group
 	keep := func(in []string) []string {
 		var out []string
 		for _, id := range in {
-			if subjectUUID.MatchString(id) {
+			if uuidcheck.Valid(id) {
 				out = append(out, id)
 			}
 		}
@@ -198,7 +197,7 @@ func (s *AuthorizationSubjects) DisplayNames(ctx context.Context, userIDs, group
 func (s *AuthorizationSubjects) ActiveUsers(ctx context.Context, ids []string) (map[string]bool, error) {
 	var valid []string
 	for _, id := range ids {
-		if subjectUUID.MatchString(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -216,7 +215,7 @@ func (s *AuthorizationSubjects) FindUser(ctx context.Context, ref string) (strin
 	if ref == "" || len(ref) > 320 {
 		return "", false, nil
 	}
-	if subjectUUID.MatchString(ref) {
+	if uuidcheck.Valid(ref) {
 		ok, err := s.store.UserExists(ctx, ref)
 		if err != nil || !ok {
 			return "", false, err

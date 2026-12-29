@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/inventory/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // LockBalancesTx locks the existing balance rows of a product at the given
@@ -117,7 +118,7 @@ func (r *Repository) ListStock(ctx context.Context, f application.StockFilter) (
 		if c.value == "" {
 			continue
 		}
-		if !validUUID(c.value) {
+		if !uuidcheck.Valid(c.value) {
 			return application.Result[application.Balance]{Items: []application.Balance{}}, nil
 		}
 		add(c.cond, c.value)
@@ -168,7 +169,7 @@ func (r *Repository) ListStock(ctx context.Context, f application.StockFilter) (
 }
 
 func splitCursor(c string) (string, string, bool) {
-	if len(c) != 73 || c[36] != ':' || !validUUID(c[:36]) || !validUUID(c[37:]) {
+	if len(c) != 73 || c[36] != ':' || !uuidcheck.Valid(c[:36]) || !uuidcheck.Valid(c[37:]) {
 		return "", "", false
 	}
 	return c[:36], c[37:], true
@@ -196,7 +197,7 @@ func (r *Repository) ListTransactions(ctx context.Context, f application.Transac
 		if c.value == "" {
 			continue
 		}
-		if c.uuid && !validUUID(c.value) {
+		if c.uuid && !uuidcheck.Valid(c.value) {
 			return empty, nil
 		}
 		args = append(args, c.value)
@@ -232,7 +233,7 @@ func (r *Repository) InsertReservationTx(ctx context.Context, tx pgx.Tx, n appli
 }
 
 func (r *Repository) LockReservationTx(ctx context.Context, tx pgx.Tx, id string) (application.Reservation, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Reservation{}, application.ErrNotFound
 	}
 	out, err := scanReservation(tx.QueryRow(ctx, `SELECT `+resCols+` FROM inventory.reservations WHERE id = $1::uuid FOR UPDATE`, id))
@@ -256,7 +257,7 @@ func (r *Repository) CloseReservationTx(ctx context.Context, tx pgx.Tx, id, stat
 }
 
 func (r *Repository) GetReservation(ctx context.Context, id string) (application.Reservation, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Reservation{}, application.ErrNotFound
 	}
 	out, err := scanReservation(r.pool.QueryRow(ctx, `SELECT `+resCols+` FROM inventory.reservations WHERE id = $1::uuid`, id))
@@ -283,7 +284,7 @@ func (r *Repository) ListReservations(ctx context.Context, f application.Reserva
 		if c.value == "" {
 			continue
 		}
-		if c.uuid && !validUUID(c.value) {
+		if c.uuid && !uuidcheck.Valid(c.value) {
 			return empty, nil
 		}
 		args = append(args, c.value)

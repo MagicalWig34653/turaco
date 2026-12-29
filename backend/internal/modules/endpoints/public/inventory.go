@@ -9,11 +9,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/endpoints/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Bounds of one read.
@@ -96,14 +96,12 @@ type Inventory struct{ r Reader }
 
 func NewInventory(r Reader) *Inventory { return &Inventory{r: r} }
 
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
 // ids keeps the well-formed ids, lower-cased and without duplicates.
 func ids(in []string) []string {
 	seen := map[string]bool{}
 	out := make([]string, 0, len(in))
 	for _, id := range in {
-		if !uuidPattern.MatchString(id) {
+		if !uuidcheck.Valid(id) {
 			continue
 		}
 		id = strings.ToLower(id)
@@ -145,7 +143,7 @@ func (v *Inventory) InstallationsByProducts(ctx context.Context, productIDs []st
 	}
 	if cursor != "" {
 		parts := strings.Split(cursor, ":")
-		if len(parts) != 2 || !uuidPattern.MatchString(parts[0]) || !uuidPattern.MatchString(parts[1]) {
+		if len(parts) != 2 || !uuidcheck.Valid(parts[0]) || !uuidcheck.Valid(parts[1]) {
 			return InstallationPage{}, ErrInvalidCursor
 		}
 		cursor = strings.ToLower(cursor)

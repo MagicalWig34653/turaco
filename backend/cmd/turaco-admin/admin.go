@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
+
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/setup"
 	"github.com/MagicalWig34653/turaco/backend/internal/wiring"
 )
@@ -54,7 +56,7 @@ func parseFirstAdminArgs(args []string) (firstAdminArgs, error) {
 		return a, fmt.Errorf("%w: --user is required", errUsage)
 	case (a.tenant == "") != (a.object == ""):
 		return a, fmt.Errorf("%w: --tenant and --object are given together", errUsage)
-	case a.tenant != "" && (!entraGUIDPattern.MatchString(a.tenant) || !entraGUIDPattern.MatchString(a.object)):
+	case a.tenant != "" && (!uuidcheck.Valid(a.tenant) || !uuidcheck.Valid(a.object)):
 		return a, fmt.Errorf("%w: --tenant and --object must be GUIDs (copy them from the Entra portal)", errUsage)
 	}
 	return a, nil

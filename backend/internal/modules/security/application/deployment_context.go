@@ -1,6 +1,10 @@
 package application
 
-import "context"
+import (
+	"context"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
+)
 
 // DeploymentAdvisory is an applicable Advisory with open Findings for a product on a set of Devices (F9 G4: the
 // security context of a Deployment).
@@ -31,7 +35,7 @@ func (s *Service) DeploymentAdvisories(ctx context.Context, productID string, de
 	if !ok {
 		return nil, DeploymentContextTotals{}, ErrNotFound
 	}
-	if !uuidPattern.MatchString(productID) || len(deviceIDs) == 0 {
+	if !uuidcheck.Valid(productID) || len(deviceIDs) == 0 {
 		return nil, DeploymentContextTotals{}, nil
 	}
 	return reader.DeploymentAdvisories(ctx, productID, deviceIDs, limit)

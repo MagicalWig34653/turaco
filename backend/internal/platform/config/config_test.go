@@ -345,3 +345,39 @@ func TestKerberosKeytabIsASecretSetting(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadRetentionDays(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    int
+		wantErr bool
+	}{
+		{value: "", want: 90},
+		{value: "0", want: 0},
+		{value: "30", want: 30},
+		{value: "3650", want: 3650},
+		{value: "29", wantErr: true},
+		{value: "-1", wantErr: true},
+		{value: "3651", wantErr: true},
+		{value: "month", wantErr: true},
+	}
+	for _, name := range []string{"OUTBOX_RETENTION_DAYS", "NOTIFICATION_RETENTION_DAYS"} {
+		for _, tt := range tests {
+			t.Run(name+"="+tt.value, func(t *testing.T) {
+				t.Setenv("DATABASE_URL", "postgres://example")
+				t.Setenv(name, tt.value)
+				cfg, err := Load()
+				if (err != nil) != tt.wantErr {
+					t.Fatalf("Load() error = %v, wantErr %v", err, tt.wantErr)
+				}
+				got := cfg.OutboxRetentionDays
+				if name == "NOTIFICATION_RETENTION_DAYS" {
+					got = cfg.NotificationRetentionDays
+				}
+				if !tt.wantErr && got != tt.want {
+					t.Fatalf("retention = %d, want %d", got, tt.want)
+				}
+			})
+		}
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/servicedesk/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var _ application.QueueStore = (*Repository)(nil)
@@ -64,7 +65,7 @@ const accessSQL = `
 	GROUP BY q.id`
 
 func accessRows(ctx context.Context, q querier, userID string, teamIDs, roleIDs []string) ([]application.QueueAccessRow, error) {
-	if !validUUID(userID) {
+	if !uuidcheck.Valid(userID) {
 		return []application.QueueAccessRow{}, nil
 	}
 	rows, err := q.Query(ctx, accessSQL, userID, nonNil(teamIDs), nonNil(roleIDs))
@@ -114,7 +115,7 @@ func (r *Repository) one(ctx context.Context, where string, args ...any) (applic
 
 // GetQueue implements application.QueueStore.
 func (r *Repository) GetQueue(ctx context.Context, id string) (application.Queue, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Queue{}, application.ErrQueueNotFound
 	}
 	return r.one(ctx, `q.id = $1::uuid`, id)
@@ -153,7 +154,7 @@ func (r *Repository) ListQueues(ctx context.Context) ([]application.Queue, error
 func (r *Repository) LockQueuesTx(ctx context.Context, tx pgx.Tx, ids []string) (map[string]application.Queue, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, strings.ToLower(id))
 		}
 	}
@@ -275,7 +276,7 @@ func (r *Repository) MoveTx(ctx context.Context, tx pgx.Tx, t application.Ticket
 func (r *Repository) References(ctx context.Context, ticketIDs []string) (map[string][]application.RefEntry, error) {
 	valid := make([]string, 0, len(ticketIDs))
 	for _, id := range ticketIDs {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}

@@ -2,8 +2,9 @@ package modules
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // HTTP allow-list of external accounts (ADR-0034 point 4). Patterns are declared per module (Module.ExternalPaths)
@@ -15,8 +16,6 @@ type externalPattern struct {
 	segments []string
 	rest     bool // trailing /*
 }
-
-var uuidSegment = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 func parseExternalPattern(s string) (externalPattern, error) {
 	method, path, ok := strings.Cut(s, " ")
@@ -56,7 +55,7 @@ func (p externalPattern) matches(method string, segs []string) bool {
 		got := segs[i]
 		switch {
 		case want == "{id}":
-			if !uuidSegment.MatchString(got) {
+			if !uuidcheck.Valid(got) {
 				return false
 			}
 		case strings.HasPrefix(want, "{") && strings.HasSuffix(want, "}"):

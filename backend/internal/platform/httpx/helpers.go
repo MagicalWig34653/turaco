@@ -7,12 +7,14 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 )
 
 // Pagination defaults shared by list endpoints.
 const (
-	DefaultLimit = 50
-	MaxLimit     = 200
+	DefaultLimit = paging.DefaultLimit
+	MaxLimit     = paging.MaxLimit
 )
 
 // RequestID returns the server-generated request/correlation ID that
@@ -76,4 +78,15 @@ func ParseLimit(r *http.Request) (int, error) {
 		n = MaxLimit
 	}
 	return n, nil
+}
+
+// ParsePage reads the "limit" and "cursor" query parameters. For an invalid
+// limit it answers 400 with the module's own error code and returns false.
+func ParsePage(w http.ResponseWriter, r *http.Request, invalidLimitCode string) (paging.Page, bool) {
+	limit, err := ParseLimit(r)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, invalidLimitCode, "The limit must be a positive integer.")
+		return paging.Page{}, false
+	}
+	return paging.Page{Limit: limit, Cursor: r.URL.Query().Get("cursor")}, true
 }

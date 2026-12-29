@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/procurement/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores suppliers, procurement requests and purchase orders.
@@ -34,24 +36,7 @@ func (r *Repository) InTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 }
 
 func prefixPattern(q string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q) + "%"
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
+	return database.EscapeLike(q) + "%"
 }
 
 // listPage is keyset pagination over a UUIDv7 id column, newest first when desc.
@@ -60,7 +45,7 @@ func listPage[T any](ctx context.Context, r *Repository, table, columns string, 
 	page = page.Normalize()
 	conds = append([]string(nil), conds...)
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.Result[T]{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -106,7 +91,7 @@ func listPage[T any](ctx context.Context, r *Repository, table, columns string, 
 // lock reads one row FOR UPDATE and maps a missing row to ErrNotFound.
 func lock[T any](ctx context.Context, tx pgx.Tx, table, columns, id string, scan func(pgx.Row) (T, error)) (T, error) {
 	var zero T
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return zero, application.ErrNotFound
 	}
 	v, err := scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM `+table+` WHERE id = $1::uuid FOR UPDATE`, id))
@@ -121,7 +106,7 @@ func lock[T any](ctx context.Context, tx pgx.Tx, table, columns, id string, scan
 
 func get[T any](ctx context.Context, r *Repository, table, columns, id string, scan func(pgx.Row) (T, error)) (T, error) {
 	var zero T
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return zero, application.ErrNotFound
 	}
 	v, err := scan(r.pool.QueryRow(ctx, `SELECT `+columns+` FROM `+table+` WHERE id = $1::uuid`, id))
@@ -179,7 +164,7 @@ func (r *Repository) GetSupplier(ctx context.Context, id string) (application.Su
 func (r *Repository) SupplierNames(ctx context.Context, ids []string) (map[string]string, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -205,7 +190,7 @@ func (r *Repository) SupplierNames(ctx context.Context, ids []string) (map[strin
 func (r *Repository) ActiveSuppliersTx(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -285,7 +270,7 @@ func (r *Repository) GetNeed(ctx context.Context, id string) (application.Need, 
 func (r *Repository) NeedsByIDs(ctx context.Context, ids []string) ([]application.Need, error) {
 	valid := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if validUUID(id) {
+		if uuidcheck.Valid(id) {
 			valid = append(valid, id)
 		}
 	}
@@ -322,7 +307,7 @@ func (r *Repository) ListNeeds(ctx context.Context, f application.NeedFilter) (a
 		if c.value == "" {
 			continue
 		}
-		if c.uuid && !validUUID(c.value) {
+		if c.uuid && !uuidcheck.Valid(c.value) {
 			return empty, nil
 		}
 		args = append(args, c.value)
@@ -379,7 +364,7 @@ func (r *Repository) ListOrders(ctx context.Context, f application.OrderFilter) 
 		conds = append(conds, fmt.Sprintf("status = $%d", len(args)))
 	}
 	if f.SupplierID != "" {
-		if !validUUID(f.SupplierID) {
+		if !uuidcheck.Valid(f.SupplierID) {
 			return application.Result[application.Order]{Items: []application.Order{}}, nil
 		}
 		args = append(args, f.SupplierID)
@@ -424,7 +409,7 @@ func (r *Repository) LinesTx(ctx context.Context, tx pgx.Tx, orderID string, loc
 }
 
 func (r *Repository) Lines(ctx context.Context, orderID string) ([]application.Line, error) {
-	if !validUUID(orderID) {
+	if !uuidcheck.Valid(orderID) {
 		return []application.Line{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `SELECT `+lineCols+` FROM procurement.purchase_order_lines WHERE order_id = $1::uuid ORDER BY line_no`, orderID)
@@ -467,7 +452,7 @@ func (r *Repository) DeleteLineTx(ctx context.Context, tx pgx.Tx, orderID, lineI
 }
 
 func (r *Repository) ReceiveLineTx(ctx context.Context, tx pgx.Tx, orderID, lineID string, qty int) (bool, error) {
-	if !validUUID(lineID) {
+	if !uuidcheck.Valid(lineID) {
 		return false, nil
 	}
 	tag, err := tx.Exec(ctx, `
@@ -510,7 +495,7 @@ func (r *Repository) ClearLineRequestsTx(ctx context.Context, tx pgx.Tx, orderID
 }
 
 func (r *Repository) AddEditorTx(ctx context.Context, tx pgx.Tx, orderID, userID string) error {
-	if !validUUID(userID) {
+	if !uuidcheck.Valid(userID) {
 		return nil
 	}
 	if _, err := tx.Exec(ctx, `UPDATE procurement.purchase_orders SET editors = array_append(editors, $2::uuid) WHERE id = $1::uuid AND NOT ($2::uuid = ANY(editors))`, orderID, userID); err != nil {

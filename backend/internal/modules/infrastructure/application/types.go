@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 )
 
 // Rack faces.
@@ -50,8 +51,7 @@ var (
 )
 
 const (
-	DefaultLimit = 50
-	MaxLimit     = 200
+	MaxLimit = paging.MaxLimit
 	// MaxRackHeight is the highest rack in units.
 	MaxRackHeight = 60
 	// MaxVCPU and MaxMemoryMB bound hand-entered VM sizes.
@@ -315,20 +315,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is keyset pagination over the UUIDv7 primary key (ascending).
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page of any item type; NextCursor is empty on the last page.
 type Result[T any] struct {

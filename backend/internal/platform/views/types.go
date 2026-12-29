@@ -213,12 +213,9 @@ func (c Caller) hasAny(permissions []string) bool {
 }
 
 var (
-	uuidPattern     = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	groupKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
 	columnPattern   = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
 )
-
-func isUUID(s string) bool { return uuidPattern.MatchString(s) }
 
 // cleanName trims and validates a View name.
 func cleanName(s string) (string, error) {

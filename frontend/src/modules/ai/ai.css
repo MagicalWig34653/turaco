@@ -101,3 +101,8 @@
   max-width: 48rem;
 }
 /* No decorative motion: all three themes and reduced-motion modes share semantics. */
+
+/* A Ticket number stays on one line; a bare id may still wrap. */
+.ai-record {
+  white-space: nowrap;
+}

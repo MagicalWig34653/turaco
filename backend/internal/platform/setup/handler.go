@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/authentication"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/httpx"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Limiter is the attempt counter (authentication.Throttle).
@@ -40,8 +40,6 @@ const (
 	// codeClosed is the one answer for every failure before the token is accepted.
 	codeClosed = "setup.unavailable"
 )
-
-var guidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // Register adds GET /api/v1/setup/status and POST /api/v1/setup/first-administrator.
 func (h *Handler) Register(mux *http.ServeMux) {
@@ -85,7 +83,9 @@ func (h *Handler) firstAdministrator(w http.ResponseWriter, r *http.Request) {
 	// Attempts are counted per client before any check. There is deliberately no installation-wide counter:
 	// with 256-bit tokens it adds no protection and would let anyone lock the operator out.
 	clientIP := authentication.ClientIP(r, h.TrustedProxies)
-	allowed, retry, err := h.Limiter.Reserve(ctx, "setup:"+authentication.ClientKey(clientIP), clientAttemptLimit)
+	// The suffix keeps this counter apart from the sign-in counter of the same address while the key stays in the
+	// "ip:" namespace that platform.auth_throttle accepts.
+	allowed, retry, err := h.Limiter.Reserve(ctx, authentication.ClientKey(clientIP)+"|setup", clientAttemptLimit)
 	if err != nil {
 		h.Logger.Error("setup throttle", "error", err)
 		httpx.WriteError(w, http.StatusInternalServerError, "internal_error", "Internal error.")
@@ -117,7 +117,7 @@ func (h *Handler) firstAdministrator(w http.ResponseWriter, r *http.Request) {
 	}
 	// The operator is trusted from here on: specific answers help them correct the input.
 	if req.User == "" || len(req.User) > 320 || (req.Tenant == "") != (req.Object == "") ||
-		(req.Tenant != "" && (!guidPattern.MatchString(req.Tenant) || !guidPattern.MatchString(req.Object))) {
+		(req.Tenant != "" && (!uuidcheck.Valid(req.Tenant) || !uuidcheck.Valid(req.Object))) {
 		httpx.WriteError(w, http.StatusBadRequest, "setup.invalid_request", "The request is invalid.")
 		return
 	}

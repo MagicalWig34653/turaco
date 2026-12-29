@@ -13,6 +13,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // ChannelTeams is the delivery channel of Microsoft Teams channel posts (ADR-0036).
@@ -130,7 +131,7 @@ func (s *Service) PostToChannels(ctx context.Context, tx pgx.Tx, in ChannelPost)
 		return 0, errors.New("notifications: a channel post needs a reference number without free text")
 	case in.DedupeKey == "":
 		return 0, errors.New("notifications: dedupe key is required")
-	case in.LinkType == "" || !validUUID(in.LinkID):
+	case in.LinkType == "" || !uuidcheck.Valid(in.LinkID):
 		return 0, errors.New("notifications: a channel post needs a link type and a link id")
 	}
 	if s.channel.Enabled == nil {
@@ -267,7 +268,7 @@ func (s *Service) DeleteRoute(ctx context.Context, actorID string, canManage boo
 	if actorID == "" || !canManage {
 		return ErrForbidden
 	}
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return ErrRouteNotFound
 	}
 	if correlationID == "" {

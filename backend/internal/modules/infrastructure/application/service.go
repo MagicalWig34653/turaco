@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Service performs Infrastructure operations. Audit actions:
@@ -58,12 +58,10 @@ func requireVersion(expected *int) (int, error) {
 	return *expected, nil
 }
 
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
 // checkIDs refuses ids that are not UUIDs before they reach SQL casts.
 func checkIDs(ids ...string) error {
 	for _, id := range ids {
-		if !uuidPattern.MatchString(id) {
+		if !uuidcheck.Valid(id) {
 			return invalid("ids must be UUIDs")
 		}
 	}

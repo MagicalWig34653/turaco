@@ -169,12 +169,7 @@ func parseTime(w http.ResponseWriter, raw string) (*time.Time, bool) {
 }
 
 func parsePage(w http.ResponseWriter, r *http.Request) (application.Page, bool) {
-	limit, err := httpx.ParseLimit(r)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "changes.invalid_limit", "The limit must be a positive integer.")
-		return application.Page{}, false
-	}
-	return application.Page{Limit: limit, Cursor: r.URL.Query().Get("cursor")}.Normalize(), true
+	return httpx.ParsePage(w, r, "changes.invalid_limit")
 }
 
 // parseVersion reads the optional expectedVersion query parameter (a

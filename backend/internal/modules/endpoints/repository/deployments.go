@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/endpoints/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Target Sets and Deployment planning (F9 G2).
@@ -136,7 +137,7 @@ func (r *Repository) ListTargetSets(ctx context.Context, f application.TargetSet
 		conds = append(conds, "archived_at IS NULL")
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.TargetSetResult{}, application.ErrInvalidCursor
 		}
 		args = append(args, page.Cursor)
@@ -395,7 +396,7 @@ func (r *Repository) ListDeployments(ctx context.Context, f application.Deployme
 		add("(d.owner_user_id = $?::uuid OR d.created_by = $?::uuid)", f.MineOf)
 	}
 	if page.Cursor != "" {
-		if !validUUID(page.Cursor) {
+		if !uuidcheck.Valid(page.Cursor) {
 			return application.DeploymentResult{}, application.ErrInvalidCursor
 		}
 		add("d.id < $?::uuid", page.Cursor)

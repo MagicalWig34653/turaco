@@ -44,7 +44,12 @@ export function FirstAdministratorScreen() {
       setToken('');
       setStep(3);
     } catch (cause) {
-      setError(firstAdministratorErrorKey(isApiError(cause) ? cause : { status: 0, code: '' }));
+      const key = firstAdministratorErrorKey(isApiError(cause) ? cause : { status: 0, code: '' });
+      setError(key);
+      if (key === 'firstAdmin.error.token') {
+        setStep(1);
+        status.reload();
+      }
     } finally {
       setBusy(false);
     }
@@ -82,7 +87,9 @@ export function FirstAdministratorScreen() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (token.trim()) setStep(2);
+              if (!token.trim()) return;
+              setError(null);
+              setStep(2);
             }}
           >
             <p>{t('firstAdmin.tokenIntro')}</p>
@@ -94,6 +101,7 @@ export function FirstAdministratorScreen() {
               type="password"
               value={token}
               onChange={(event) => setToken(event.target.value)}
+              error={error === 'firstAdmin.error.token' ? t(error) : undefined}
               autoComplete="off"
               autoCapitalize="none"
               spellCheck={false}

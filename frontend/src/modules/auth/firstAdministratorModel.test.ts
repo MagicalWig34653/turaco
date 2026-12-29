@@ -32,7 +32,7 @@ describe('firstAdministratorRequest', () => {
 describe('firstAdministratorErrorKey', () => {
   it.each([
     ['setup.invalid_request', 'firstAdmin.error.invalidRequest'],
-    ['setup.unavailable', 'firstAdmin.unavailable'],
+    ['setup.unavailable', 'firstAdmin.error.token'],
     ['setup.user_not_found', 'firstAdmin.error.userNotFound'],
     ['setup.local_account', 'firstAdmin.error.localAccount'],
     ['setup.entra_link_failed', 'firstAdmin.error.entraLink'],

@@ -8,6 +8,7 @@ import {
   parseRedirectUris,
   errorMessages,
   messageBody,
+  recordName,
   providerBody,
   settingsBody,
 } from './model';
@@ -106,6 +107,22 @@ describe('closed request models', () => {
       conversationId: 'opaque',
       context: [{ type: 'ticket', id: 'record' }],
     });
+  });
+  it('never sends the display label of a context record', () => {
+    expect(
+      messageBody('next', undefined, { type: 'ticket', id: 'record', label: 'T-000012' }),
+    ).toEqual({ text: 'next', context: [{ type: 'ticket', id: 'record' }] });
+  });
+  it('shows the label of a known record instead of its id', () => {
+    const context = { type: 'ticket' as const, id: 'record', label: 'T-000012' };
+    expect(recordName(context, context)).toBe('T-000012');
+    expect(recordName({ type: 'ticket', id: 'RECORD' }, context)).toBe('T-000012');
+    expect(recordName({ type: 'ticket', id: 'other' }, context)).toBe('other');
+    expect(recordName({ type: 'device', id: 'record' }, context)).toBe('record');
+    expect(recordName({ type: 'ticket', id: 'record' }, undefined)).toBe('record');
+    // A later context must not turn an earlier record back into its id.
+    const next = { type: 'ticket' as const, id: 'next', label: 'T-000013' };
+    expect(recordName(context, undefined, next, context)).toBe('T-000012');
   });
   it('limits consent to the exact ticket or device and omits model tool instructions', () => {
     expect(

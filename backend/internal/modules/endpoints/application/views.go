@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/endpoints/application/evaluation"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // The management views (F6 slice 3) compute Expected Applicability on demand from local normalized data:
@@ -474,11 +475,11 @@ func (s *Service) DeviceManagement(ctx context.Context, p Principal, deviceID st
 	if f.Mismatch != "" && !slices.Contains(Mismatches, f.Mismatch) {
 		return DeviceManagement{}, invalid("mismatch must be one of %s", strings.Join(Mismatches, ", "))
 	}
-	if !validUUID(deviceID) {
+	if !uuidcheck.Valid(deviceID) {
 		return DeviceManagement{}, ErrNotFound
 	}
 	page := f.Page.Normalize()
-	if page.Cursor != "" && !validUUID(page.Cursor) {
+	if page.Cursor != "" && !uuidcheck.Valid(page.Cursor) {
 		return DeviceManagement{}, ErrInvalidCursor
 	}
 	return inSnapshot(ctx, s, func(ctx context.Context) (DeviceManagement, error) {
@@ -592,7 +593,7 @@ func (s *Service) AssignmentPath(ctx context.Context, p Principal, deviceID, art
 	if !p.canViewManagement() || !p.canView() {
 		return AssignmentPathView{}, ErrForbidden
 	}
-	if !validUUID(deviceID) || !validUUID(artifactID) {
+	if !uuidcheck.Valid(deviceID) || !uuidcheck.Valid(artifactID) {
 		return AssignmentPathView{}, ErrNotFound
 	}
 	return inSnapshot(ctx, s, func(ctx context.Context) (AssignmentPathView, error) {
@@ -782,14 +783,14 @@ func (s *Service) GroupManagement(ctx context.Context, p Principal, groupID stri
 	if !p.canViewManagement() || !p.DirectoryView {
 		return GroupManagement{}, ErrForbidden
 	}
-	if !validUUID(groupID) {
+	if !uuidcheck.Valid(groupID) {
 		return GroupManagement{}, ErrNotFound
 	}
 	page = page.Normalize()
 	if page.Limit > MaxGroupViewArtifacts {
 		page.Limit = MaxGroupViewArtifacts
 	}
-	if page.Cursor != "" && !validUUID(page.Cursor) {
+	if page.Cursor != "" && !uuidcheck.Valid(page.Cursor) {
 		return GroupManagement{}, ErrInvalidCursor
 	}
 	return inSnapshot(ctx, s, func(ctx context.Context) (GroupManagement, error) {
@@ -888,14 +889,14 @@ func (s *Service) UserManagement(ctx context.Context, p Principal, userID string
 	if !p.canViewManagement() || !p.DirectoryView {
 		return UserManagement{}, ErrForbidden
 	}
-	if !validUUID(userID) {
+	if !uuidcheck.Valid(userID) {
 		return UserManagement{}, ErrNotFound
 	}
 	page = page.Normalize()
 	if page.Limit > MaxGroupViewArtifacts {
 		page.Limit = MaxGroupViewArtifacts
 	}
-	if page.Cursor != "" && !validUUID(page.Cursor) {
+	if page.Cursor != "" && !uuidcheck.Valid(page.Cursor) {
 		return UserManagement{}, ErrInvalidCursor
 	}
 	return inSnapshot(ctx, s, func(ctx context.Context) (UserManagement, error) {
@@ -1014,7 +1015,7 @@ func (s *Service) ArtifactTargets(ctx context.Context, p Principal, artifactID s
 	if !p.canViewManagement() {
 		return ArtifactTargets{}, ErrForbidden
 	}
-	if !validUUID(artifactID) {
+	if !uuidcheck.Valid(artifactID) {
 		return ArtifactTargets{}, ErrNotFound
 	}
 	return inSnapshot(ctx, s, func(ctx context.Context) (ArtifactTargets, error) {

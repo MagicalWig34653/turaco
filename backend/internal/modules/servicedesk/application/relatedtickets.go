@@ -8,6 +8,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Ticket-to-Ticket links use the platform relationship graph ("ticket RELATES_TO ticket"), like the Change links.
@@ -81,7 +82,7 @@ func (s *Service) LinkTicket(ctx context.Context, c Caller, p Principal, ticketI
 		return RelatedTicket{}, errNoChanges
 	}
 	otherID = lower(otherID)
-	if !uuidPattern.MatchString(otherID) {
+	if !uuidcheck.Valid(otherID) {
 		return RelatedTicket{}, invalid("ticketId must be a ticket id")
 	}
 	if otherID == lower(ticketID) {
@@ -147,7 +148,7 @@ func (s *Service) UnlinkTicket(ctx context.Context, c Caller, p Principal, ticke
 		return errNoChanges
 	}
 	otherID = lower(otherID)
-	if !uuidPattern.MatchString(otherID) {
+	if !uuidcheck.Valid(otherID) {
 		return ErrNotFound
 	}
 	m, err := s.memberships(ctx, p.UserID)

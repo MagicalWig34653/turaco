@@ -16,6 +16,7 @@ import (
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/authorization"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Ticket Queues (ADR-0033, docs/product/f13-workbench-views-design.md): a Queue is a desk (IT, HR, Facility) with
@@ -85,7 +86,6 @@ const (
 var (
 	queueKeyPattern    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)
 	queuePrefixPattern = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,7}$`)
-	uuidPattern        = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	referencePattern   = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,7}-[0-9]{1,18}$`)
 )
 
@@ -716,7 +716,7 @@ func (s *Service) GetQueue(ctx context.Context, p Principal, id string) (QueueVi
 	if p.UserID == "" {
 		return QueueView{}, ErrForbidden
 	}
-	if s.queues == nil || !uuidPattern.MatchString(id) {
+	if s.queues == nil || !uuidcheck.Valid(id) {
 		return QueueView{}, ErrQueueNotFound
 	}
 	a, err := s.resolve(ctx, p)
@@ -783,7 +783,7 @@ func (s *Service) checkTeam(ctx context.Context, id *string) error {
 	if id == nil || *id == "" {
 		return nil
 	}
-	if !uuidPattern.MatchString(*id) {
+	if !uuidcheck.Valid(*id) {
 		return ErrTeamInvalid
 	}
 	ok, err := s.dir.ActiveTeams(ctx, []string{*id})
@@ -892,7 +892,7 @@ func needVersion(expected *int) error {
 
 // lockQueue locks a Queue and checks the expected version.
 func (s *Service) lockQueue(ctx context.Context, tx pgx.Tx, id string, expected int) (Queue, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Queue{}, ErrQueueNotFound
 	}
 	qs, err := s.queues.LockQueuesTx(ctx, tx, []string{strings.ToLower(id)})
@@ -1106,7 +1106,7 @@ func (s *Service) ReplaceGrants(ctx context.Context, c Caller, p Principal, id s
 	grants := make([]QueueGrant, 0, len(in))
 	for _, g := range in {
 		g.SubjectID = strings.ToLower(g.SubjectID)
-		if !slices.Contains([]string{"user", "team", "role"}, g.SubjectType) || !uuidPattern.MatchString(g.SubjectID) || levelRank(g.Level) == levelNone {
+		if !slices.Contains([]string{"user", "team", "role"}, g.SubjectType) || !uuidcheck.Valid(g.SubjectID) || levelRank(g.Level) == levelNone {
 			return QueueView{}, invalid("a grant needs a subject type (user, team or role), a subject id and a level (create, view, work or manage)")
 		}
 		if seen[g] {

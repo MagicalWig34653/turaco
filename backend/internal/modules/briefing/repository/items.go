@@ -16,6 +16,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/briefing/application"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Repository stores briefing items in briefing.items.
@@ -71,7 +72,7 @@ func (r *Repository) Insert(ctx context.Context, c application.Caller, n applica
 }
 
 func (r *Repository) Get(ctx context.Context, id string) (application.Item, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Item{}, application.ErrNotFound
 	}
 	it, err := scan(r.pool.QueryRow(ctx, `SELECT `+columns+` FROM briefing.items WHERE id = $1::uuid`, id))
@@ -85,7 +86,7 @@ func (r *Repository) Get(ctx context.Context, id string) (application.Item, erro
 }
 
 func (r *Repository) Change(ctx context.Context, c application.Caller, id string, decide func(application.Item) (application.Change, error)) (application.Item, error) {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.Item{}, application.ErrNotFound
 	}
 	var out application.Item
@@ -139,7 +140,7 @@ func (r *Repository) Change(ctx context.Context, c application.Caller, id string
 }
 
 func (r *Repository) Delete(ctx context.Context, c application.Caller, id string, decide func(application.Item) error) error {
-	if !validUUID(id) {
+	if !uuidcheck.Valid(id) {
 		return application.ErrNotFound
 	}
 	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
@@ -188,7 +189,7 @@ func decodeCursor(s string) (cursor, error) {
 	var c cursor
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&c); err != nil || !validUUID(c.ID) || c.At.IsZero() {
+	if err := dec.Decode(&c); err != nil || !uuidcheck.Valid(c.ID) || c.At.IsZero() {
 		return cursor{}, application.ErrInvalidCursor
 	}
 	return c, nil
@@ -248,21 +249,4 @@ func (r *Repository) List(ctx context.Context, q application.ListQuery) (applica
 		res.NextCursor = encodeCursor(res.Items[page.Limit-1])
 	}
 	return res, nil
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
 }

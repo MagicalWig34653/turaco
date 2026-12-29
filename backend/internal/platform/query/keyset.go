@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // sortKey is one resolved ORDER BY key.
@@ -206,7 +208,7 @@ func (cc *CursorCodec) decode(s, hash string, keys []sortKey) ([]*string, error)
 	if err := json.Unmarshal(raw, &p); err != nil || p.H != hash || len(p.K) != len(keys) {
 		return nil, ErrInvalidCursor
 	}
-	if id := p.K[len(p.K)-1]; id == nil || !isUUID(*id) {
+	if id := p.K[len(p.K)-1]; id == nil || !uuidcheck.ValidLower(*id) {
 		return nil, ErrInvalidCursor
 	}
 	return p.K, nil

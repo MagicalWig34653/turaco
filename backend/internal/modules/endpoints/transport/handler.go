@@ -201,12 +201,7 @@ func toFinding(f application.Finding) findingDTO {
 }
 
 func parsePage(w http.ResponseWriter, r *http.Request) (application.Page, bool) {
-	limit, err := httpx.ParseLimit(r)
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "endpoints.invalid_limit", "The limit must be a positive integer.")
-		return application.Page{}, false
-	}
-	return application.Page{Limit: limit, Cursor: r.URL.Query().Get("cursor")}.Normalize(), true
+	return httpx.ParsePage(w, r, "endpoints.invalid_limit")
 }
 
 func (h *handler) list(w http.ResponseWriter, r *http.Request) {

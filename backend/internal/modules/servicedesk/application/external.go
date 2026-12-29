@@ -14,6 +14,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/externalrefs"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 const (
@@ -131,7 +132,7 @@ func (s *ExternalSync) HandlePush(ctx context.Context, job jobs.Job) error {
 	if err := json.Unmarshal(job.Payload, &p); err != nil {
 		return jobs.Permanent(fmt.Errorf("decode push job: %w", err))
 	}
-	if !validUUID(p.TicketID) {
+	if !uuidcheck.Valid(p.TicketID) {
 		return jobs.Permanent(errors.New("push job without a valid ticket id"))
 	}
 	// Serialize independent workers before reading either snapshot and keep the lock through
@@ -250,7 +251,7 @@ type ExternalState struct {
 
 // StateOf returns the synchronization state of a ticket (staff only; no state when never synced).
 func (s *ExternalSync) StateOf(ctx context.Context, p Principal, ticketID string) (ExternalState, error) {
-	if !p.staff() || !validUUID(ticketID) {
+	if !p.staff() || !uuidcheck.Valid(ticketID) {
 		return ExternalState{}, ErrNotFound
 	}
 	st := ExternalState{Enabled: s.enabled}
@@ -288,21 +289,4 @@ func (s *ExternalSync) Retry(ctx context.Context, c Caller, p Principal, ticketI
 		return audit.Record(ctx, tx, audit.Change{Action: "servicedesk.ticket.external_sync_requested", TargetType: "ticket", TargetID: t.ID,
 			Actor: c.Actor, CorrelationID: c.CorrelationID})
 	})
-}
-
-func validUUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
 }

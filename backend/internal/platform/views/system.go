@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/query"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // System Views are built-in definitions that modules offer per caller (Tickets: "My open tickets", "Unassigned",
@@ -60,7 +61,7 @@ func IsSystemKey(id string) bool {
 
 // SystemViews returns the System Views the caller has: resource readable, module on, in provider order.
 func (s *Service) SystemViews(ctx context.Context, c Caller) ([]SystemView, error) {
-	if !isUUID(c.UserID) {
+	if !uuidcheck.Valid(c.UserID) {
 		return nil, ErrForbidden
 	}
 	var out []SystemView
@@ -252,7 +253,7 @@ func (s *Service) countSaved(ctx context.Context, c Caller, id string) (Count, b
 // out, so the answer does not tell whether such a View exists. A count that cannot be computed (module error, rate
 // limit, timeout) is returned as unavailable, never as zero.
 func (s *Service) Counts(ctx context.Context, c Caller, ids []string) ([]Count, error) {
-	if !isUUID(c.UserID) {
+	if !uuidcheck.Valid(c.UserID) {
 		return nil, ErrForbidden
 	}
 	if len(ids) == 0 || len(ids) > MaxCountIDs {
@@ -288,7 +289,7 @@ func (s *Service) Counts(ctx context.Context, c Caller, ids []string) ([]Count, 
 			cnt := s.countSystem(ctx, c, sv)
 			cnt.ID = id
 			out = append(out, cnt)
-		case isUUID(id):
+		case uuidcheck.Valid(id):
 			if cnt, ok := s.countSaved(ctx, c, id); ok {
 				out = append(out, cnt)
 			}

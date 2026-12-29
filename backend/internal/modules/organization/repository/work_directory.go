@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/organization/application"
@@ -13,7 +15,7 @@ import (
 var _ application.WorkDirectoryStore = (*Repository)(nil)
 
 func (r *Repository) SearchActiveLocations(ctx context.Context, query string, limit int) ([]application.LocationChoice, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id::text, name FROM organization.locations WHERE active AND lower(name) LIKE lower($1) || '%' ORDER BY name, id LIMIT $2`, prefixPattern(query), limit)
+	rows, err := r.pool.Query(ctx, `SELECT id::text, name FROM organization.locations WHERE active AND lower(name) LIKE lower($1) || '%' ORDER BY name, id LIMIT $2`, database.EscapeLike(query), limit)
 	if err != nil {
 		return nil, fmt.Errorf("search active locations: %w", err)
 	}

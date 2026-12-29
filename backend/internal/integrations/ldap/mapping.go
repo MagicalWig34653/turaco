@@ -11,6 +11,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
+
 	goldap "github.com/go-ldap/ldap/v3"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/organization/public"
@@ -56,21 +58,8 @@ func formatUUID(u [16]byte) string {
 // entryUUID) and returns it in lowercase.
 func parseUUID(s string) (string, bool) {
 	s = strings.TrimSpace(s)
-	if len(s) != 36 {
+	if !uuidcheck.Valid(s) {
 		return "", false
-	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch i {
-		case 8, 13, 18, 23:
-			if c != '-' {
-				return "", false
-			}
-		default:
-			if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
-				return "", false
-			}
-		}
 	}
 	return strings.ToLower(s), true
 }

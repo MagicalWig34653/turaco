@@ -27,6 +27,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Confidence says where a relationship comes from.
@@ -77,7 +79,6 @@ var (
 	typePattern   = regexp.MustCompile(`^[a-z][a-z_]{0,39}$`)
 	relPattern    = regexp.MustCompile(`^[A-Z][A-Z_]{0,39}$`)
 	reasonPattern = regexp.MustCompile(`^[a-z][a-z_]{0,39}$`)
-	uuidPattern   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
 // Node identifies a record of any module.
@@ -225,7 +226,7 @@ func scan(row pgx.Row) (Relationship, error) {
 // checkNode validates a node and returns it with a lower-case id, the form
 // PostgreSQL returns, so comparisons and visited sets agree.
 func checkNode(n Node) (Node, error) {
-	if !typePattern.MatchString(n.Type) || !uuidPattern.MatchString(n.ID) {
+	if !typePattern.MatchString(n.Type) || !uuidcheck.Valid(n.ID) {
 		return Node{}, fmt.Errorf("%w: node must have a type and a UUID", ErrInvalid)
 	}
 	return Node{Type: n.Type, ID: strings.ToLower(n.ID)}, nil
@@ -256,7 +257,7 @@ func (g *Graph) Link(ctx context.Context, q Querier, in LinkInput) (rel Relation
 	}
 	var createdBy *string
 	if in.CreatedBy != "" {
-		if !uuidPattern.MatchString(in.CreatedBy) {
+		if !uuidcheck.Valid(in.CreatedBy) {
 			return Relationship{}, false, fmt.Errorf("%w: created by must be a UUID", ErrInvalid)
 		}
 		c := strings.ToLower(in.CreatedBy)
@@ -310,7 +311,7 @@ func actorArg(endedBy string) (*string, error) {
 	if endedBy == "" {
 		return nil, nil
 	}
-	if !uuidPattern.MatchString(endedBy) {
+	if !uuidcheck.Valid(endedBy) {
 		return nil, fmt.Errorf("%w: ended by must be a UUID", ErrInvalid)
 	}
 	b := strings.ToLower(endedBy)
@@ -330,7 +331,7 @@ const endSet = `valid_until = greatest(clock_timestamp(), valid_from)`
 // (ended is false), so retries are safe. ErrNotFound when no such
 // relationship exists.
 func (g *Graph) Unlink(ctx context.Context, q Querier, owner, id, reason, endedBy string) (rel Relationship, ended bool, err error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Relationship{}, false, ErrNotFound
 	}
 	if err := checkReason(reason); err != nil {
@@ -452,7 +453,7 @@ func (g *Graph) unlinkAll(ctx context.Context, q Querier, owner string, node Nod
 
 // Get returns one relationship, current or ended.
 func (g *Graph) Get(ctx context.Context, q Querier, id string) (Relationship, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Relationship{}, ErrNotFound
 	}
 	r, err := scan(q.QueryRow(ctx, `SELECT `+cols+` FROM platform.relationships WHERE id = $1::uuid`, id))
@@ -523,7 +524,7 @@ func (g *Graph) adjacent(ctx context.Context, q Querier, node Node, types []stri
 	}
 	var after *string
 	if afterID != "" {
-		if !uuidPattern.MatchString(afterID) {
+		if !uuidcheck.Valid(afterID) {
 			return Page{}, fmt.Errorf("%w: cursor must be a UUID", ErrInvalid)
 		}
 		a := strings.ToLower(afterID)
@@ -620,7 +621,7 @@ func (g *Graph) batch(ctx context.Context, q Querier, side, nodeType string, ids
 	}
 	norm := make([]string, 0, len(ids))
 	for _, id := range ids {
-		if !uuidPattern.MatchString(id) {
+		if !uuidcheck.Valid(id) {
 			return nil, false, fmt.Errorf("%w: ids must be UUIDs", ErrInvalid)
 		}
 		norm = append(norm, strings.ToLower(id))

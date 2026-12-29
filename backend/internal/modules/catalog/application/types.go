@@ -8,13 +8,12 @@ import (
 	"time"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
 )
 
 const (
-	DefaultLimit = 50
-	MaxLimit     = 200
-	maxTitle     = 200
-	maxDesc      = 2000
+	maxTitle = 200
+	maxDesc  = 2000
 )
 
 var itemKey = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
@@ -75,20 +74,7 @@ func invalid(format string, args ...any) error {
 }
 
 // Page is keyset pagination over the UUIDv7 primary key (ascending).
-type Page struct {
-	Limit  int
-	Cursor string
-}
-
-func (p Page) Normalize() Page {
-	if p.Limit <= 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
-	return p
-}
+type Page = paging.Page
 
 // Result is one page; NextCursor is empty on the last page.
 type Result struct {

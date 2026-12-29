@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // SLA report minimum (F17 S-E): how many finished SLA clocks met, breached or were exempted in a period, grouped by
@@ -94,7 +96,7 @@ func (s *Service) SLAReport(ctx context.Context, p Principal, from, to time.Time
 	if int(to.Sub(from).Hours()/24)+1 > SLAReportMaxDays {
 		return SLAReport{}, invalid("the period must not exceed %d days", SLAReportMaxDays)
 	}
-	if queueID != "" && !uuidPattern.MatchString(queueID) {
+	if queueID != "" && !uuidcheck.Valid(queueID) {
 		return SLAReport{}, invalid("queueId must be a Queue id")
 	}
 	rs, ok := s.store.(SLAReportStore)

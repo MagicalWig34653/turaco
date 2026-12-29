@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/audit"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // Ticket participants (F14 slice A-G, ADR-0034 point 4, design section 6). A participant is an external account a
@@ -191,7 +192,7 @@ func (s *Service) AddParticipant(ctx context.Context, c Caller, p Principal, tic
 		return Participant{}, invalid("level must be read or comment")
 	}
 	userID = strings.ToLower(userID)
-	if !validUUID(userID) {
+	if !uuidcheck.Valid(userID) {
 		return Participant{}, invalid("userId must be a user id")
 	}
 	if expiresAt != nil {
@@ -258,7 +259,7 @@ func (s *Service) RemoveParticipant(ctx context.Context, c Caller, p Principal, 
 		return ErrForbidden
 	}
 	userID = strings.ToLower(userID)
-	if !validUUID(userID) {
+	if !uuidcheck.Valid(userID) {
 		return ErrNotFound
 	}
 	m, err := s.memberships(ctx, p.UserID)

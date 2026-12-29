@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // ---------------------------------------------------------------- the user's pins and the sidebar
@@ -251,7 +253,7 @@ func (s *Service) ReplacePins(ctx context.Context, c Caller, in []PinInput) erro
 	ids := make([]string, 0, len(in))
 	for i := range in {
 		p := &in[i]
-		if !isUUID(p.ViewID) {
+		if !uuidcheck.Valid(p.ViewID) {
 			return ErrNotFound
 		}
 		p.ViewID = strings.ToLower(p.ViewID)
@@ -310,7 +312,7 @@ func (s *Service) ReplacePins(ctx context.Context, c Caller, in []PinInput) erro
 
 // SetSidebarState stores which sidebar groups the caller collapsed.
 func (s *Service) SetSidebarState(ctx context.Context, c Caller, collapsed []string) error {
-	if !isUUID(c.UserID) {
+	if !uuidcheck.Valid(c.UserID) {
 		return ErrForbidden
 	}
 	if len(collapsed) > maxCollapsedGroup {
@@ -371,7 +373,7 @@ func (s *Service) CreatePinRule(ctx context.Context, c Caller, viewID string, in
 	if in.SubjectType != SubjectTeam && in.SubjectType != SubjectRole {
 		return PinRule{}, invalid("A pin rule subject is a team or a role.")
 	}
-	if !isUUID(in.SubjectID) {
+	if !uuidcheck.Valid(in.SubjectID) {
 		return PinRule{}, invalid("A pin rule subject must be an id.")
 	}
 	in.SubjectID = strings.ToLower(in.SubjectID)
@@ -460,7 +462,7 @@ func (s *Service) DeletePinRule(ctx context.Context, c Caller, viewID, ruleID st
 	if !canRun(acc) {
 		return ErrNotFound
 	}
-	if !isUUID(ruleID) {
+	if !uuidcheck.Valid(ruleID) {
 		return ErrNotFound
 	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {

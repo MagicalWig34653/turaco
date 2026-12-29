@@ -8,13 +8,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/MagicalWig34653/turaco/backend/internal/modules/servicedesk/application"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 var _ application.ParticipantStore = (*Repository)(nil)
 
 // ParticipantLevel implements application.ParticipantStore.
 func (r *Repository) ParticipantLevel(ctx context.Context, ticketID, userID string) (string, bool, error) {
-	if !validUUID(ticketID) || !validUUID(userID) {
+	if !uuidcheck.Valid(ticketID) || !uuidcheck.Valid(userID) {
 		return "", false, nil
 	}
 	var level string

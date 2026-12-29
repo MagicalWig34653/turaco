@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/database"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -85,12 +87,6 @@ func parseCursor(c string) (pgtype.UUID, error) {
 		return pgtype.UUID{}, application.ErrInvalidCursor
 	}
 	return u, nil
-}
-
-// prefixPattern escapes LIKE metacharacters so the query is a literal prefix.
-func prefixPattern(q string) string {
-	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-	return r.Replace(q)
 }
 
 // listQuery builds "<base> [AND ...] AND id > $n ORDER BY id LIMIT n" style suffixes.
@@ -203,7 +199,7 @@ func (r *Repository) ListUsers(ctx context.Context, f application.UserFilter) (a
 	if f.Query != "" {
 		// Any part of the name or the e-mail address matches (surname, second given name, "Dr. Brandt"), not only the
 		// start of the display name. Served by the trigram indexes users_display_name_trgm_idx and users_primary_email_trgm_idx.
-		q.add(`(display_name ILIKE '%' || ? || '%' OR primary_email ILIKE '%' || ? || '%')`, prefixPattern(f.Query))
+		q.add(`(display_name ILIKE '%' || ? || '%' OR primary_email ILIKE '%' || ? || '%')`, database.EscapeLike(f.Query))
 	}
 	if f.Status != "" {
 		q.add(`status = ?`, f.Status)
@@ -241,7 +237,7 @@ func (r *Repository) ListTeams(ctx context.Context, f application.NameFilter) (a
 	}
 	var q listQuery
 	if f.Query != "" {
-		q.add(`lower(name) LIKE lower(?) || '%'`, prefixPattern(f.Query))
+		q.add(`lower(name) LIKE lower(?) || '%'`, database.EscapeLike(f.Query))
 	}
 	suffix := q.keyset("id", cur, p.Limit)
 	rows, err := r.pool.Query(ctx, `SELECT `+teamColumns+` FROM organization.teams`+q.where()+suffix, q.args...)
@@ -433,7 +429,7 @@ func (r *Repository) ListDepartments(ctx context.Context, f application.NameFilt
 	}
 	var q listQuery
 	if f.Query != "" {
-		q.add(`lower(name) LIKE lower(?) || '%'`, prefixPattern(f.Query))
+		q.add(`lower(name) LIKE lower(?) || '%'`, database.EscapeLike(f.Query))
 	}
 	suffix := q.keyset("id", cur, p.Limit)
 	rows, err := r.pool.Query(ctx, `SELECT `+departmentColumns+` FROM organization.departments`+q.where()+suffix, q.args...)
@@ -458,7 +454,7 @@ func (r *Repository) ListLocations(ctx context.Context, f application.NameFilter
 	}
 	var q listQuery
 	if f.Query != "" {
-		q.add(`lower(name) LIKE lower(?) || '%'`, prefixPattern(f.Query))
+		q.add(`lower(name) LIKE lower(?) || '%'`, database.EscapeLike(f.Query))
 	}
 	suffix := q.keyset("id", cur, p.Limit)
 	rows, err := r.pool.Query(ctx, `SELECT `+locationColumns+` FROM organization.locations`+q.where()+suffix, q.args...)
@@ -495,7 +491,7 @@ func (r *Repository) ListDirectoryGroups(ctx context.Context, f application.Name
 	}
 	var q listQuery
 	if f.Query != "" {
-		q.add(`lower(display_name) LIKE lower(?) || '%'`, prefixPattern(f.Query))
+		q.add(`lower(display_name) LIKE lower(?) || '%'`, database.EscapeLike(f.Query))
 	}
 	suffix := q.keyset("id", cur, p.Limit)
 	rows, err := r.pool.Query(ctx, `SELECT `+groupColumns+` FROM organization.directory_groups`+q.where()+suffix, q.args...)

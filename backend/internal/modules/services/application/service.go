@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/events"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/safetext"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // App performs Services operations. Audit actions: services.service.created|updated|status_changed|retired
@@ -73,11 +73,9 @@ func requireVersion(expected *int) (int, error) {
 	return *expected, nil
 }
 
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
 func checkIDs(ids ...string) error {
 	for _, id := range ids {
-		if !uuidPattern.MatchString(id) {
+		if !uuidcheck.Valid(id) {
 			return invalid("ids must be UUIDs")
 		}
 	}
@@ -269,7 +267,7 @@ func (s *App) UpdateDetails(ctx context.Context, c Caller, p Principal, id strin
 	if err != nil {
 		return Service{}, err
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Service{}, ErrNotFound
 	}
 	var out Service
@@ -342,7 +340,7 @@ func (s *App) ChangeStatus(ctx context.Context, c Caller, p Principal, id string
 	if !oneOf(reason, StatusReasons) {
 		return Service{}, invalid("reason must be one of %s", strings.Join(StatusReasons, ", "))
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Service{}, ErrNotFound
 	}
 	var out Service
@@ -396,7 +394,7 @@ func (s *App) Retire(ctx context.Context, c Caller, p Principal, id string, expe
 	if !oneOf(reason, RetireReasons) {
 		return Service{}, invalid("reason must be one of %s", strings.Join(RetireReasons, ", "))
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Service{}, ErrNotFound
 	}
 	var out Service
@@ -445,7 +443,7 @@ func (s *App) Get(ctx context.Context, p Principal, id string) (Detail, error) {
 	if err := p.require(false); err != nil {
 		return Detail{}, err
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Detail{}, ErrNotFound
 	}
 	rec, err := s.store.Get(ctx, strings.ToLower(id))
@@ -511,10 +509,10 @@ func (s *App) ListDependencies(ctx context.Context, p Principal, id, direction, 
 	if direction != DepOut && direction != DepIn {
 		return Result[Link]{}, invalid("direction must be out or in")
 	}
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Result[Link]{}, ErrNotFound
 	}
-	if cursor != "" && !uuidPattern.MatchString(cursor) {
+	if cursor != "" && !uuidcheck.Valid(cursor) {
 		return Result[Link]{}, ErrInvalidCursor
 	}
 	page := Page{Limit: limit}.Normalize()

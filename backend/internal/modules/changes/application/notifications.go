@@ -17,6 +17,7 @@ import (
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/jobs"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/notifications"
 	"github.com/MagicalWig34653/turaco/backend/internal/platform/relationships"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // NotificationCategories are the notification categories Changes creates:
@@ -116,7 +117,7 @@ func (n *Notifications) PostChangeScheduled(ctx context.Context, tx pgx.Tx, ev e
 	if err := decodePayload(ev, &p); err != nil {
 		return err
 	}
-	if !uuidPattern.MatchString(p.ChangeID) {
+	if !uuidcheck.Valid(p.ChangeID) {
 		return events.Permanent(fmt.Errorf("invalid change id in %s", ev.EventType))
 	}
 	c, err := n.store.Get(ctx, strings.ToLower(p.ChangeID))
@@ -297,7 +298,7 @@ func (n *Notifications) OnChangeScheduled(ctx context.Context, tx pgx.Tx, ev eve
 	if err := decodePayload(ev, &p); err != nil {
 		return err
 	}
-	if !uuidPattern.MatchString(p.ChangeID) {
+	if !uuidcheck.Valid(p.ChangeID) {
 		return events.Permanent(fmt.Errorf("invalid change id in %s", ev.EventType))
 	}
 	c, err := n.store.Get(ctx, strings.ToLower(p.ChangeID))
@@ -341,7 +342,7 @@ func (n *Notifications) OnChangeState(ctx context.Context, tx pgx.Tx, ev events.
 	if err := decodePayload(ev, &p); err != nil {
 		return err
 	}
-	if !uuidPattern.MatchString(p.ChangeID) {
+	if !uuidcheck.Valid(p.ChangeID) {
 		return events.Permanent(fmt.Errorf("invalid change id in %s", ev.EventType))
 	}
 	c, err := n.store.Get(ctx, strings.ToLower(p.ChangeID))

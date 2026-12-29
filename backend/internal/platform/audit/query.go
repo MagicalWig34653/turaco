@@ -6,13 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/paging"
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 const (
@@ -33,8 +35,6 @@ var (
 	// ErrExportRateLimited is returned when the user already made ExportsPerHour exports in the last hour.
 	ErrExportRateLimited = errors.New("audit: export rate limited")
 )
-
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // Filter narrows an audit query. Empty fields do not filter. From is
 // inclusive and To exclusive. TargetID requires TargetType (the target index
@@ -59,10 +59,7 @@ type Filter struct {
 // Page is keyset pagination, newest first: events are ordered by
 // (occurred_at DESC, id DESC). Cursor is the opaque NextCursor of the previous
 // page; it encodes both columns and must not be interpreted by callers.
-type Page struct {
-	Limit  int
-	Cursor string
-}
+type Page = paging.Page
 
 // Result is one page of events; NextCursor is empty on the last page.
 type Result struct {
@@ -105,7 +102,7 @@ func (f Filter) validate() error {
 	if f.TargetID != "" && f.TargetType == "" {
 		return ErrInvalidFilter
 	}
-	if f.ActorID != "" && !uuidPattern.MatchString(f.ActorID) {
+	if f.ActorID != "" && !uuidcheck.Valid(f.ActorID) {
 		return ErrInvalidFilter
 	}
 	if f.Via != "" && f.Via != "ai" && f.Via != "mcp" {
@@ -133,12 +130,7 @@ func (r *Reader) List(ctx context.Context, f Filter, p Page) (Result, error) {
 	if p.Limit < 0 {
 		return Result{}, ErrInvalidLimit
 	}
-	if p.Limit == 0 {
-		p.Limit = DefaultLimit
-	}
-	if p.Limit > MaxLimit {
-		p.Limit = MaxLimit
-	}
+	p = p.Normalize() // unlike other lists, a negative limit is rejected above
 	conds, args := f.conditions()
 	if p.Cursor != "" {
 		at, id, err := decodeCursor(p.Cursor)
@@ -315,7 +307,7 @@ func decodeCursor(c string) (time.Time, string, error) {
 		return time.Time{}, "", ErrInvalidCursor
 	}
 	micros, id, ok := strings.Cut(string(raw), ".")
-	if !ok || !uuidPattern.MatchString(id) {
+	if !ok || !uuidcheck.Valid(id) {
 		return time.Time{}, "", ErrInvalidCursor
 	}
 	n, err := strconv.ParseInt(micros, 10, 64)

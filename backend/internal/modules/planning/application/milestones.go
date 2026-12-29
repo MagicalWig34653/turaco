@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/MagicalWig34653/turaco/backend/internal/platform/uuidcheck"
 )
 
 // MilestoneInput describes a Milestone to add. A nil Position appends it after the last one.
@@ -32,7 +34,7 @@ func checkPosition(p *int) error {
 // lockEditable locks an Initiative in an editable status for a Milestone or
 // item operation. initiativeVersion, when given, must match.
 func (s *Service) lockEditable(ctx context.Context, tx pgx.Tx, id string, initiativeVersion *int, op string) (Initiative, error) {
-	if !uuidPattern.MatchString(id) {
+	if !uuidcheck.Valid(id) {
 		return Initiative{}, ErrNotFound
 	}
 	cur, err := s.store.LockTx(ctx, tx, strings.ToLower(id))
@@ -126,7 +128,7 @@ func (s *Service) milestoneOp(ctx context.Context, c Caller, p Principal, initia
 	if err != nil {
 		return Milestone{}, err
 	}
-	if !uuidPattern.MatchString(milestoneID) {
+	if !uuidcheck.Valid(milestoneID) {
 		return Milestone{}, ErrNotFound
 	}
 	var out Milestone
@@ -134,7 +136,7 @@ func (s *Service) milestoneOp(ctx context.Context, c Caller, p Principal, initia
 		var cur Initiative
 		var err error
 		if op == "complete_milestone" || op == "reopen_milestone" {
-			if !uuidPattern.MatchString(initiativeID) {
+			if !uuidcheck.Valid(initiativeID) {
 				return ErrNotFound
 			}
 			cur, err = s.store.LockTx(ctx, tx, strings.ToLower(initiativeID))
