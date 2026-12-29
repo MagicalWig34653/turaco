@@ -17,6 +17,8 @@ import { RequestDetail } from '../requests/RequestDetail';
 import { approvalsApi } from './api';
 import { refetchDelayMs, shouldRefetchRequest } from './decisionModel';
 import { ApprovalStatusBadge } from './ApprovalsScreen';
+import { subjectTitle } from './subjectTitle';
+import { isLinkedSubjectType, SubjectLink } from './SubjectLink';
 import type { Approval } from './types';
 
 function DecisionDialog({
@@ -115,7 +117,7 @@ export function ApprovalDetailScreen({ id }: { id: string }) {
   return (
     <>
       <PageHeader
-        title={current.subjectLabel}
+        title={subjectTitle(current, t)}
         actions={
           current.status === 'pending' ? (
             <>
@@ -173,6 +175,9 @@ export function ApprovalDetailScreen({ id }: { id: string }) {
             t('approvals.orderNoAccess')
           )}
         </p>
+      ) : null}
+      {isLinkedSubjectType(current.subjectType) ? (
+        <SubjectLink type={current.subjectType} id={current.subjectId} decided={decided} />
       ) : null}
       {request.error ? <ApiErrorAlert error={request.error} onRetry={request.reload} /> : null}
       {request.data ? <RequestDetail request={request.data} onChanged={request.reload} /> : null}

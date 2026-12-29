@@ -101,6 +101,8 @@ export const deploymentsApi = {
     ),
   get: (id: string, signal?: AbortSignal) =>
     api.get<DeploymentDetail>(`/deployments/${enc(id)}`, { signal }),
+  ofRingRun: (runId: string, signal?: AbortSignal) =>
+    api.get<{ deploymentId: string }>(`/deployment-ring-runs/${enc(runId)}`, { signal }),
   create: (input: DeploymentInput) => api.post<Deployment>('/deployments', input),
   update: (id: string, input: DeploymentInput, expectedVersion: number) =>
     api.patch<Deployment>(`/deployments/${enc(id)}`, { ...input, expectedVersion }),

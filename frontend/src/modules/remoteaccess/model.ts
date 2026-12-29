@@ -165,3 +165,10 @@ export function statusTone(status: string): 'info' | 'success' | 'warning' | 'da
       return 'neutral';
   }
 }
+
+/** Permissions that open the session list; approvers reach single sessions without them. */
+export const remoteAccessPermissions = [
+  'remote_access.view',
+  'remote_access.start_attended',
+  'remote_access.view_sessions',
+] as const;
