@@ -14120,6 +14120,28 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '500': {$ref: '#/components/responses/InternalError'}
+  /deployment-ring-runs/{id}:
+    get:
+      operationId: getDeploymentRingRun
+      summary: Resolve the Deployment of a ring run, the subject of a ring promotion Approval.
+      description: "Needs a session. Follows the read rule of `GET /deployments/{id}`; everybody who may not read that Deployment gets 404."
+      security:
+        - sessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The Deployment the ring run belongs to.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deploymentId]
+                properties:
+                  deploymentId: {type: string, format: uuid}
+        '404': {$ref: '#/components/responses/DeploymentsNotFound'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '500': {$ref: '#/components/responses/InternalError'}
   /deployments/{id}:
     get:
       operationId: getDeployment

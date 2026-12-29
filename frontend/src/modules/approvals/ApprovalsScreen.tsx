@@ -8,6 +8,7 @@ import { Button } from '../../platform/ui/Button';
 import { DataTable, type Column } from '../../platform/ui/DataTable';
 import { PageHeader } from '../../platform/ui/PageHeader';
 import { approvalsApi } from './api';
+import { subjectTitle } from './subjectTitle';
 import type { Approval } from './types';
 
 export function ApprovalStatusBadge({ status }: { status: Approval['status'] }) {
@@ -24,7 +25,9 @@ export function ApprovalsScreen() {
     {
       key: 'subject',
       header: t('approvals.col.subject'),
-      render: (a) => <Link to={`/approvals/${encodeURIComponent(a.id)}`}>{a.subjectLabel}</Link>,
+      render: (a) => (
+        <Link to={`/approvals/${encodeURIComponent(a.id)}`}>{subjectTitle(a, t)}</Link>
+      ),
     },
     { key: 'step', header: t('approvals.col.step'), render: (a) => a.stepIndex + 1 },
     {
