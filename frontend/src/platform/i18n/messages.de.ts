@@ -4137,7 +4137,7 @@ export const de: Record<MessageKey, string> = {
     'Die Zuweisung konnte nicht vom Anbieter zurückgelesen werden.',
   'deployments.run.reason.code.other': 'Ursachencode {code}.',
   'deployments.run.reason.category.manual':
-    'Das war eine Entscheidung einer Person; setzen Sie bei Bedarf fort.',
+    'Das war eine Entscheidung einer Person; bei Bedarf kann fortgesetzt werden.',
   'deployments.run.reason.category.quality':
     'Prüfen Sie die fehlgeschlagenen Ziele, bevor Sie fortsetzen.',
   'deployments.run.reason.category.gate':
