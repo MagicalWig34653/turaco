@@ -66,3 +66,8 @@ Page size rules that differ from `paging.Page.Normalize` (default 50, maximum 20
 - Job `platform.authentication.purge` (stündlich) löscht widerrufene Sessions und solche nach Ende der Höchstlaufzeit, außerdem Sperrzähler nach 24 Stunden Ruhe. Laufende Sperren bleiben.
 - Nur im Leerlauf abgelaufene Sessions bleiben bis zum Ende der Höchstlaufzeit. Grund: Sie sind schon unbrauchbar, und die Karte verlangt den Index auf `absolute_expires_at`.
 - Das Nebenbei-Aufräumen beim Login ist entfernt. Grund: Es soll nur einen Weg geben. Läuft der Worker nicht, wachsen beide Tabellen.
+
+## 2027-01-01: Eine heikle Verteilung setzt nach einer Pause eine zweite Person fort
+
+- Wer eine Verteilung mit hoher Auswirkung geplant hat (Besitzer, Ersteller, Bearbeiter, Einreicher, Terminierer), darf sie weder starten noch befördern noch fortsetzen, auch nicht nach der eigenen Pause (`ResumeDeployment`). Pausieren und Anhalten bleiben erlaubt.
+- Grund: Lino, Karte 87647C58, 31.12.2026: „Ja, zweite Person nötig“.

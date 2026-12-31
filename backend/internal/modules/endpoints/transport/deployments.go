@@ -68,7 +68,7 @@ func (h *handler) deploymentFail(w http.ResponseWriter, r *http.Request, err err
 	case errors.Is(err, application.ErrHighImpactForbidden):
 		httpx.WriteError(w, http.StatusForbidden, "endpoints.high_impact_required", "This plan is high impact and needs the deployments.high_impact permission.")
 	case errors.Is(err, application.ErrSeparationOfPlanning):
-		httpx.WriteError(w, http.StatusForbidden, "endpoints.separation_of_duties", "The person who planned a high-impact deployment cannot start it.")
+		httpx.WriteError(w, http.StatusForbidden, "endpoints.separation_of_duties", "The person who planned a high-impact deployment cannot start, resume or promote it.")
 	case errors.Is(err, application.ErrNoEligibleApprover):
 		httpx.WriteError(w, http.StatusBadRequest, "endpoints.no_eligible_approver", "The approver is inactive, lacks deployments.approve or took part in the plan or its target sets.")
 	case errors.Is(err, application.ErrEditorsFull):

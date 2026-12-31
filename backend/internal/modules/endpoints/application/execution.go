@@ -434,7 +434,8 @@ func (s *Service) HaltDeployment(ctx context.Context, c Caller, p Principal, id 
 }
 
 // ResumeDeployment resumes a paused Deployment whose rings are not halted (resume a halted ring with ResumeRing).
-// The gates are re-checked; the write capability is required.
+// The gates are re-checked; the person who planned a high-impact plan cannot resume it; the write capability is
+// required.
 func (s *Service) ResumeDeployment(ctx context.Context, c Caller, p Principal, id string, expected *int) (Deployment, error) {
 	if err := s.execPreamble(c, p, expected, id); err != nil {
 		return Deployment{}, err
@@ -455,6 +456,9 @@ func (s *Service) ResumeDeployment(ctx context.Context, c Caller, p Principal, i
 		st, err := s.lockExec(ctx, tx, id, expected, "resume", DeploymentPaused)
 		if err != nil {
 			return err
+		}
+		if st.d.HighImpact && slices.Contains(planners(st.d), c.Actor.UserID) {
+			return ErrSeparationOfPlanning
 		}
 		for _, r := range st.runs {
 			if r.Status == RingHalted {
