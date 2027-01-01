@@ -171,7 +171,11 @@ export function RunView({ plan, onChanged }: { plan: DeploymentDetail; onChanged
         </Button>
       </div>
       {progress.error ? <ApiErrorAlert error={progress.error} onRetry={progress.reload} /> : null}
-      <RunBanner status={status} reason={reasonCode} />
+      <RunBanner
+        status={status}
+        reason={reasonCode}
+        secondPersonNeeded={actions.some((action) => action.disabledReason === secondPerson)}
+      />
       {data.clearPending ? <Alert kind="warning">{t('deployments.run.clearPending')}</Alert> : null}
       {data.resolvingStuck ? (
         <Alert kind="warning">{t('deployments.run.resolvingStuck')}</Alert>
@@ -277,7 +281,19 @@ export function RunView({ plan, onChanged }: { plan: DeploymentDetail; onChanged
 
 // ---- Banner and actions ----
 
-function RunBanner({ status, reason }: { status: string; reason: string | null }) {
+// Said once in the banner above the actions, where it is in view on a phone; the button refers to it.
+const secondPerson = 'deployments.run.reason.secondPerson';
+const secondPersonId = 'run-second-person';
+
+function RunBanner({
+  status,
+  reason,
+  secondPersonNeeded,
+}: {
+  status: string;
+  reason: string | null;
+  secondPersonNeeded: boolean;
+}) {
   const { t } = useI18n();
   if (!['paused', 'failed', 'completed_with_errors'].includes(status)) return null;
   const attention = reasonNeedsAttention(reason) || status === 'failed';
@@ -289,10 +305,14 @@ function RunBanner({ status, reason }: { status: string; reason: string | null }
           {': '}
           {t(codeKey('deployments.run.reason.code', reason, 'deployments.run.reason.code.other'), {
             code: reason,
-          })}{' '}
-          {t(`deployments.run.reason.category.${reasonCategory(reason)}`)}
+          })}
+          {/* "Resume when ready" would contradict a blocked Resume. */}
+          {secondPersonNeeded && reasonCategory(reason) === 'manual'
+            ? null
+            : ` ${t(`deployments.run.reason.category.${reasonCategory(reason)}`)}`}
         </>
       ) : null}
+      {secondPersonNeeded ? <span id={secondPersonId}> {t(secondPerson)}</span> : null}
     </Alert>
   );
 }
@@ -319,7 +339,13 @@ function RunActionBar({
             className={action.id === 'halt' ? 'deployments-halt' : undefined}
             disabled={action.disabledReason !== undefined}
             busy={busyOp === action.id}
-            aria-describedby={action.disabledReason ? `run-action-${action.id}` : undefined}
+            aria-describedby={
+              action.disabledReason === secondPerson
+                ? secondPersonId
+                : action.disabledReason
+                  ? `run-action-${action.id}`
+                  : undefined
+            }
             onClick={() => onAction(action)}
           >
             {t(`deployments.run.action.${action.id}`)}
@@ -327,7 +353,7 @@ function RunActionBar({
         ))}
       </div>
       {actions
-        .filter((action) => action.disabledReason)
+        .filter((action) => action.disabledReason && action.disabledReason !== secondPerson)
         .map((action) => (
           <p key={action.id} id={`run-action-${action.id}`} className="deployments-disabled-note">
             {t(`deployments.run.action.${action.id}`)}: {t(action.disabledReason as MessageKey)}
@@ -493,7 +519,9 @@ function RingRunCard({
               variant={action.id === 'halt' ? 'danger' : 'secondary'}
               disabled={action.disabledReason !== undefined}
               busy={busyOp === `${action.id}-${ring.ringId}`}
-              title={action.disabledReason ? t(action.disabledReason) : undefined}
+              aria-describedby={
+                action.disabledReason ? `ring-action-${ring.ringId}-${action.id}` : undefined
+              }
               onClick={() => onAction(action, ring)}
             >
               {t(`deployments.run.ringAction.${action.id}`)}
@@ -501,6 +529,17 @@ function RingRunCard({
           ))}
         </div>
       ) : null}
+      {actions
+        .filter((action) => action.disabledReason)
+        .map((action) => (
+          <p
+            key={action.id}
+            id={`ring-action-${ring.ringId}-${action.id}`}
+            className="deployments-disabled-note"
+          >
+            {t(`deployments.run.ringAction.${action.id}`)}: {t(action.disabledReason as MessageKey)}
+          </p>
+        ))}
     </li>
   );
 }
