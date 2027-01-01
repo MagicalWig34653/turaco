@@ -495,6 +495,27 @@ func TestReviewSeparationOfPlanningAlsoCoversPromoteAndResumeRing(t *testing.T) 
 	}
 }
 
+func TestReviewSeparationOfPlanningAlsoCoversResumingAPausedDeployment(t *testing.T) {
+	x := newExEnv(t, "Sod3 App")
+	ctx := context.Background()
+	x.schedule(ringSpec{name: "pilot", devs: []string{"d1"}, threshold: 100})
+	x.markHighImpact()
+	x.start()
+	x.tick()
+	v := x.cur().Version
+	if _, err := x.svc.PauseDeployment(ctx, x.starterCaller(), x.starter, x.dep.ID, &v); err != nil {
+		t.Fatal(err)
+	}
+	planner := application.Principal{UserID: x.user, DeploymentsExecute: true, DeploymentsHighImpact: true, View: true}
+	v = x.cur().Version
+	if _, err := x.svc.ResumeDeployment(ctx, x.caller(), planner, x.dep.ID, &v); !errors.Is(err, application.ErrSeparationOfPlanning) {
+		t.Fatalf("planner resumes: %v", err)
+	}
+	if got, err := x.svc.ResumeDeployment(ctx, x.starterCaller(), x.starter, x.dep.ID, &v); err != nil || got.Status != application.DeploymentRunning {
+		t.Fatalf("second person resumes: %v %v", got.Status, err)
+	}
+}
+
 func TestReviewEvidenceNeedsAProviderTimestampOrAStateChangeAfterTheReadBack(t *testing.T) {
 	x := newExEnv(t, "Timestamp App")
 	// The artifact already reports applied for d1 before the rollout (an older installation of the same artifact).

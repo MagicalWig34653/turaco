@@ -33,6 +33,7 @@ import {
   reasonCategory,
   reasonNeedsAttention,
   remainingSoak,
+  needsSecondPerson,
   ringActions,
   ringTone,
   runActions,
@@ -58,7 +59,7 @@ type RunDialogState =
 /** The run workspace of a Deployment from `scheduled` on: live progress, ring gates, operations, targets, attempts. */
 export function RunView({ plan, onChanged }: { plan: DeploymentDetail; onChanged: () => void }) {
   const { t } = useI18n();
-  const { can } = useSession();
+  const { can, session } = useSession();
   const progress = useAsync((signal) => executionApi.progress(plan.id, signal), [plan.id]);
   const data = progress.data;
   const status = data?.deployment.status ?? plan.status;
@@ -118,7 +119,13 @@ export function RunView({ plan, onChanged }: { plan: DeploymentDetail; onChanged
 
   const rings = [...data.rings].sort((a, b) => a.position - b.position);
   const planRings = new Map(sortRings(plan.rings).map((ring) => [ring.id, ring]));
-  const actions = runActions({ status, highImpact: plan.highImpact }, can, writeDisabled);
+  const secondPersonNeeded = needsSecondPerson(plan, session?.userId);
+  const actions = runActions(
+    { status, highImpact: plan.highImpact },
+    can,
+    writeDisabled,
+    secondPersonNeeded,
+  );
   const reasonCode = data.deployment.statusReason;
   const runDone = ['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(status);
 
@@ -354,12 +361,18 @@ function RingRunCard({
   onAction: (action: RingAction, ring: RingProgress) => void;
 }) {
   const { t } = useI18n();
-  const { can } = useSession();
+  const { can, session } = useSession();
   const total = targetTotal(ring.counts);
   const segments = progressSegments(ring.counts);
   const soak = remainingSoak(ring.soakRemainingSeconds, fetchedAt, now);
   const gates = gateChecklist(ring, planRing, plan.changes, new Date(now), soak);
-  const actions = ringActions(ring, status, can, writeDisabled);
+  const actions = ringActions(
+    ring,
+    status,
+    can,
+    writeDisabled,
+    needsSecondPerson(plan, session?.userId),
+  );
   const rate = rateLabel(ring.successRatePercent);
   const showGates = ring.status === 'active' || ring.status === 'awaiting_promotion';
   const summary = segments

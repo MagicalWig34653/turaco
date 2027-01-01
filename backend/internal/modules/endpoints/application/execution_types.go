@@ -173,8 +173,8 @@ const (
 
 // Errors of execution.
 var (
-	// ErrSeparationOfPlanning means the starter took part in planning a high-impact plan.
-	ErrSeparationOfPlanning = errors.New("endpoints: the person who planned a high-impact deployment cannot start it")
+	// ErrSeparationOfPlanning means the person starting, resuming or promoting a high-impact plan took part in planning it.
+	ErrSeparationOfPlanning = errors.New("endpoints: the person who planned a high-impact deployment cannot start, resume or promote it")
 )
 
 // DeploymentRingRun is the execution state of one ring.

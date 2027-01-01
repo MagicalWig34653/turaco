@@ -3,6 +3,7 @@ import {
   countdownParts,
   formatCountdown,
   gateChecklist,
+  needsSecondPerson,
   progressSegments,
   rateLabel,
   reasonCategory,
@@ -206,5 +207,43 @@ describe('run actions', () => {
     expect(
       ringActions(ring({ ...failed, retryCount: 3 }), 'paused', all, false)[0]?.disabledReason,
     ).toBe('deployments.run.reason.retryLimit');
+  });
+});
+
+describe('second person for high-impact plans', () => {
+  const plan = {
+    highImpact: true,
+    ownerUserId: 'owner',
+    createdBy: 'creator',
+    editors: ['editor'],
+    submittedBy: 'submitter',
+    scheduledBy: 'scheduler',
+  };
+  const all = () => true;
+  const reason = 'deployments.run.reason.secondPerson';
+
+  it('applies to everyone who planned a high-impact deployment only', () => {
+    for (const id of ['owner', 'creator', 'editor', 'submitter', 'scheduler'])
+      expect(needsSecondPerson(plan, id)).toBe(true);
+    expect(needsSecondPerson(plan, 'someone-else')).toBe(false);
+    expect(needsSecondPerson({ ...plan, highImpact: false }, 'owner')).toBe(false);
+  });
+
+  it('disables resume and retry with the reason, never pause or halt', () => {
+    const paused = runActions({ status: 'paused', highImpact: true }, all, true, true);
+    expect(paused.find((a) => a.id === 'resume')?.disabledReason).toBe(reason);
+    expect(paused.find((a) => a.id === 'halt')?.disabledReason).toBeUndefined();
+    expect(
+      ringActions(ring({ status: 'halted' }), 'paused', all, false, true)[0]?.disabledReason,
+    ).toBe(reason);
+    expect(
+      ringActions(
+        ring({ status: 'halted', statusReason: 'assignment_failed' }),
+        'paused',
+        all,
+        false,
+        true,
+      )[0]?.disabledReason,
+    ).toBe(reason);
   });
 });

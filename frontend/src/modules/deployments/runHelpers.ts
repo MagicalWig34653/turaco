@@ -263,6 +263,27 @@ export type RunAction = { id: RunActionId; disabledReason?: MessageKey };
 
 const cancellable = ['scheduled', 'ready', 'running', 'paused'];
 
+/** True when a second person has to resume: the signed-in User took part in planning a high-impact plan. */
+export function needsSecondPerson(
+  plan: Pick<
+    Deployment,
+    'highImpact' | 'ownerUserId' | 'createdBy' | 'editors' | 'submittedBy' | 'scheduledBy'
+  >,
+  userId: string | undefined,
+): boolean {
+  return (
+    plan.highImpact &&
+    userId !== undefined &&
+    [
+      plan.ownerUserId,
+      plan.createdBy,
+      ...plan.editors,
+      plan.submittedBy,
+      plan.scheduledBy,
+    ].includes(userId)
+  );
+}
+
 /**
  * Deployment-level operations of the run view with the reason when one is not possible. The API
  * still decides; `writeDisabled` is set once it answered endpoints.deploy_write_disabled.
@@ -271,6 +292,7 @@ export function runActions(
   plan: Pick<Deployment, 'status' | 'highImpact'>,
   can: (permission: string) => boolean,
   writeDisabled: boolean,
+  secondPersonNeeded = false,
 ): RunAction[] {
   const actions: RunAction[] = [];
   const guard = (writes: boolean): MessageKey | undefined =>
@@ -285,7 +307,11 @@ export function runActions(
     actions.push({ id, ...(reason ? { disabledReason: reason } : {}) });
   if (plan.status === 'scheduled' || plan.status === 'ready') add('start', guard(true));
   if (plan.status === 'running') add('pause', guard(false));
-  if (plan.status === 'paused') add('resume', guard(true));
+  if (plan.status === 'paused')
+    add(
+      'resume',
+      guard(false) ?? (secondPersonNeeded ? 'deployments.run.reason.secondPerson' : guard(true)),
+    );
   if (['resolving_targets', 'ready', 'running', 'paused'].includes(plan.status))
     add('halt', can('deployments.execute') ? undefined : 'deployments.run.reason.needsExecute');
   if (cancellable.includes(plan.status))
@@ -310,9 +336,12 @@ export function ringActions(
   deploymentStatus: string,
   can: (permission: string) => boolean,
   writeDisabled: boolean,
+  secondPersonNeeded = false,
 ): RingAction[] {
   if (!['running', 'paused'].includes(deploymentStatus)) return [];
   const needs = can('deployments.execute') ? undefined : 'deployments.run.reason.needsExecute';
+  const resumeNeeds =
+    needs ?? (secondPersonNeeded ? 'deployments.run.reason.secondPerson' : undefined);
   const actions: RingAction[] = [];
   const add = (id: RingActionId, reason: MessageKey | undefined) =>
     actions.push({ id, ...(reason ? { disabledReason: reason } : {}) });
@@ -320,7 +349,7 @@ export function ringActions(
   if (ring.status === 'halted' && ring.statusReason === 'assignment_failed') {
     add(
       'retry',
-      needs ??
+      resumeNeeds ??
         (writeDisabled
           ? 'deployments.run.reason.writeDisabled'
           : (ring.retryCount ?? 0) >= maxRingRetries
@@ -328,7 +357,10 @@ export function ringActions(
             : undefined),
     );
   } else if (ring.status === 'halted')
-    add('resume', needs ?? (writeDisabled ? 'deployments.run.reason.writeDisabled' : undefined));
+    add(
+      'resume',
+      resumeNeeds ?? (writeDisabled ? 'deployments.run.reason.writeDisabled' : undefined),
+    );
   if (ring.status === 'awaiting_promotion') {
     if (ring.nextGate === 'approval') add('requestApproval', needs);
     add(

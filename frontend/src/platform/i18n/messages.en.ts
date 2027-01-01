@@ -3968,6 +3968,8 @@ export const en = {
   'deployments.run.reason.needsExecute': 'You need permission to run deployments.',
   'deployments.run.reason.writeDisabled':
     'Writing assignments to the provider is switched off on this server.',
+  'deployments.run.reason.secondPerson':
+    'You helped plan this high-impact deployment. A second person has to resume it.',
   'deployments.run.reason.pausedDeployment': 'The deployment is paused; resume it first.',
   'deployments.run.reason.approvalFirst': 'The promotion approval is still missing.',
   'deployments.run.reason.code.manual_pause': 'Paused manually.',
@@ -4126,7 +4128,7 @@ export const en = {
   'deployments.error.deployWriteDisabled':
     'Writing assignments to the provider is switched off on this server.',
   'deployments.error.separationOfDuties':
-    'The person who planned a high-impact deployment cannot start it.',
+    'You helped plan this high-impact deployment. A second person has to start, resume or promote it.',
   'deployments.error.windowClosed': 'The Change window is not open.',
   'deployments.error.soakNotElapsed': 'The soak time has not elapsed yet.',
   'deployments.error.thresholdNotMet': 'The success threshold is not met by fresh evidence.',

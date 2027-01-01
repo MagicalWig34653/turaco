@@ -4091,6 +4091,8 @@ export const de: Record<MessageKey, string> = {
     'Sie benötigen die Berechtigung, Verteilungen auszuführen.',
   'deployments.run.reason.writeDisabled':
     'Das Schreiben von Zuweisungen zum Anbieter ist auf diesem Server abgeschaltet.',
+  'deployments.run.reason.secondPerson':
+    'Sie haben diese Verteilung mit hoher Auswirkung mitgeplant. Eine zweite Person muss sie fortsetzen.',
   'deployments.run.reason.pausedDeployment':
     'Das Deployment ist pausiert; setzen Sie es zuerst fort.',
   'deployments.run.reason.approvalFirst': 'Die Freigabe zur Weitergabe fehlt noch.',
@@ -4135,7 +4137,7 @@ export const de: Record<MessageKey, string> = {
     'Die Zuweisung konnte nicht vom Anbieter zurückgelesen werden.',
   'deployments.run.reason.code.other': 'Ursachencode {code}.',
   'deployments.run.reason.category.manual':
-    'Das war eine Entscheidung einer Person; setzen Sie bei Bedarf fort.',
+    'Das war eine Entscheidung einer Person; bei Bedarf kann fortgesetzt werden.',
   'deployments.run.reason.category.quality':
     'Prüfen Sie die fehlgeschlagenen Ziele, bevor Sie fortsetzen.',
   'deployments.run.reason.category.gate':
@@ -4259,7 +4261,7 @@ export const de: Record<MessageKey, string> = {
   'deployments.error.deployWriteDisabled':
     'Das Schreiben von Zuweisungen zum Anbieter ist auf diesem Server abgeschaltet.',
   'deployments.error.separationOfDuties':
-    'Die Person, die ein Deployment mit hoher Auswirkung geplant hat, kann es nicht starten.',
+    'Sie haben diese Verteilung mit hoher Auswirkung mitgeplant. Starten, Fortsetzen und Befördern muss eine zweite Person.',
   'deployments.error.windowClosed': 'Das Change-Fenster ist nicht offen.',
   'deployments.error.soakNotElapsed': 'Die Beobachtungszeit ist noch nicht abgelaufen.',
   'deployments.error.thresholdNotMet':
