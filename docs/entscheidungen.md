@@ -66,8 +66,10 @@ Page size rules that differ from `paging.Page.Normalize` (default 50, maximum 20
 - Job `platform.authentication.purge` (stündlich) löscht widerrufene Sessions und solche nach Ende der Höchstlaufzeit, außerdem Sperrzähler nach 24 Stunden Ruhe. Laufende Sperren bleiben.
 - Nur im Leerlauf abgelaufene Sessions bleiben bis zum Ende der Höchstlaufzeit. Grund: Sie sind schon unbrauchbar, und die Karte verlangt den Index auf `absolute_expires_at`.
 - Das Nebenbei-Aufräumen beim Login ist entfernt. Grund: Es soll nur einen Weg geben. Läuft der Worker nicht, wachsen beide Tabellen.
+| 2027-01-01 | Pull request 122 is merged only for its two database tests (AI start with module switches, setup page with the real grant operation) and one status sentence; `setup/handler.go` and the setup decision stay as merged by pull requests 128 and 129. | Card 3963A112, accepted by Lino: the fix itself was already on main, the tests were not. |
 
 ## 2027-01-01: Eine heikle Verteilung setzt nach einer Pause eine zweite Person fort
 
 - Wer eine Verteilung mit hoher Auswirkung geplant hat (Besitzer, Ersteller, Bearbeiter, Einreicher, Terminierer), darf sie weder starten noch befördern noch fortsetzen, auch nicht nach der eigenen Pause (`ResumeDeployment`). Pausieren und Anhalten bleiben erlaubt.
 - Grund: Lino, Karte 87647C58, 31.12.2026: „Ja, zweite Person nötig“.
+- Das Zusammenführen von PR 134 ist freigegeben, obwohl dabei die `:latest`-Images und die öffentliche Website neu veröffentlicht werden (Lino, Frage E60C760F: „Ja, zusammenführen“). Kein Server-Deploy; die Freigabe gilt nur für diesen Merge.
