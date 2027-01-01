@@ -54,7 +54,7 @@ html .turaco-shell .btn:not(.btn-primary):not(.btn-danger):hover:not(:disabled) 
   background: var(--surface-hover);
   border-color: var(--border-strong-token);
 }
-html .turaco-shell .btn-primary,
+html .turaco-shell .btn-primary:not(:disabled),
 html .turaco-shell .btn-primary:hover:not(:disabled) {
   background: var(--action);
   border-color: var(--action);

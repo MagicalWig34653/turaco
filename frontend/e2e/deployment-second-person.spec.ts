@@ -66,6 +66,11 @@ test('whoever planned a high-impact deployment is told a second person has to re
   await openPausedDeployment(page, SIGNED_IN);
   await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeDisabled();
   await expect(page.getByText('A second person has to resume it.')).toBeVisible();
+  // A disabled primary button must not keep the green of an enabled one.
+  const resume = page.getByRole('button', { name: 'Resume', exact: true });
+  const muted = await resume.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await resume.evaluate((el) => el.removeAttribute('disabled'));
+  await expect(resume).not.toHaveCSS('background-color', muted);
 });
 
 test('a second person can resume it', async ({ page }) => {
