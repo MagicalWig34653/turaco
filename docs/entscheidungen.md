@@ -66,3 +66,4 @@ Page size rules that differ from `paging.Page.Normalize` (default 50, maximum 20
 - Job `platform.authentication.purge` (stündlich) löscht widerrufene Sessions und solche nach Ende der Höchstlaufzeit, außerdem Sperrzähler nach 24 Stunden Ruhe. Laufende Sperren bleiben.
 - Nur im Leerlauf abgelaufene Sessions bleiben bis zum Ende der Höchstlaufzeit. Grund: Sie sind schon unbrauchbar, und die Karte verlangt den Index auf `absolute_expires_at`.
 - Das Nebenbei-Aufräumen beim Login ist entfernt. Grund: Es soll nur einen Weg geben. Läuft der Worker nicht, wachsen beide Tabellen.
+| 2027-01-01 | Pull request 122 is merged only for its two database tests (AI start with module switches, setup page with the real grant operation) and one status sentence; `setup/handler.go` and the setup decision stay as merged by pull requests 128 and 129. | Card 3963A112, accepted by Lino: the fix itself was already on main, the tests were not. |
