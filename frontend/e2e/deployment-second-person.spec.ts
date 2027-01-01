@@ -73,8 +73,8 @@ test('whoever planned a high-impact deployment is told a second person has to re
 });
 
 test('the reason is said once, above the actions, and in view on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await openPausedDeployment(page, SIGNED_IN);
+  await page.setViewportSize({ width: 390, height: 844 });
   const reason = page.getByText('A second person has to resume it.');
   await expect(reason).toHaveCount(1);
   await expect(reason).toBeInViewport({ ratio: 1 });
