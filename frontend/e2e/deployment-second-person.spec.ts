@@ -36,7 +36,7 @@ function pausedPlan(createdBy: string) {
   };
 }
 
-async function openPausedDeployment(page: Page, createdBy: string) {
+async function openPausedDeployment(page: Page, createdBy: string, rings: unknown[] = []) {
   await mockApi(page, {
     modules: ['endpoints'],
     permissions: ['deployments.view', 'deployments.execute', 'deployments.high_impact'],
@@ -47,8 +47,7 @@ async function openPausedDeployment(page: Page, createdBy: string) {
     (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith(`/${ID}`)) return route.fulfill({ json: plan });
-      if (path.endsWith('/progress'))
-        return route.fulfill({ json: { deployment: plan, rings: [] } });
+      if (path.endsWith('/progress')) return route.fulfill({ json: { deployment: plan, rings } });
       return route.fulfill({ json: { items: [] } });
     },
   );
@@ -71,6 +70,37 @@ test('whoever planned a high-impact deployment is told a second person has to re
   const muted = await resume.evaluate((el) => getComputedStyle(el).backgroundColor);
   await resume.evaluate((el) => el.removeAttribute('disabled'));
   await expect(resume).not.toHaveCSS('background-color', muted);
+});
+
+test('the reason is said once, above the actions, and in view on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPausedDeployment(page, SIGNED_IN);
+  const reason = page.getByText('A second person has to resume it.');
+  await expect(reason).toHaveCount(1);
+  await expect(reason).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('resume when ready')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Resume', exact: true }),
+  ).toHaveAccessibleDescription(/A second person has to resume it/);
+});
+
+test('a halted ring says next to its button why it cannot be resumed', async ({ page }) => {
+  await openPausedDeployment(page, SIGNED_IN, [
+    {
+      ringId: 'r1',
+      position: 1,
+      name: 'Pilot',
+      status: 'halted',
+      statusReason: 'quality_issue',
+      counts: {},
+      soakRemainingSeconds: 0,
+    },
+  ]);
+  const ring = page.getByRole('listitem').filter({ hasText: 'Pilot' });
+  const button = ring.getByRole('button', { name: 'Resume ring' });
+  await expect(button).toBeDisabled();
+  await expect(ring.getByText('A second person has to resume it.')).toBeVisible();
+  await expect(button).toHaveAccessibleDescription(/A second person has to resume it/);
 });
 
 test('a second person can resume it', async ({ page }) => {
