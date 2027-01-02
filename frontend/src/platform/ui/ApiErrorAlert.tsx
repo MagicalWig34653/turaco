@@ -1,6 +1,7 @@
 import { ModuleDisabledView } from '../modules/ModuleDisabledView';
 import { errorMessageKey } from '../api/errorMessages';
 import type { ApiError } from '../api/client';
+import { startStepUp } from '../api/stepUp';
 import { useI18n } from '../i18n/I18nProvider';
 import { Alert } from './Alert';
 import { Button } from './Button';
@@ -29,15 +30,7 @@ export function ApiErrorAlert({
         <p className="alert-meta">{t('error.reference', { id: error.requestId })}</p>
       ) : null}
       {error.code === 'auth.step_up_required' ? (
-        <Button
-          onClick={() => {
-            const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-            window.location.assign(
-              `/api/v1/auth/entra/start?stepUp=1&returnTo=${encodeURIComponent(returnTo)}`,
-            );
-          }}
-          variant="secondary"
-        >
+        <Button onClick={startStepUp} variant="secondary">
           {t('auth.stepUp.confirm')}
         </Button>
       ) : null}

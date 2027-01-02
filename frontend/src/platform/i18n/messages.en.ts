@@ -1200,6 +1200,8 @@ export const en = {
   'login.entra.shared': 'This is a shared computer (sign out of Microsoft as well when I log out)',
   'login.entra.failed': 'Sign-in with Microsoft failed. Try again or contact your administrator.',
   'auth.stepUp.required': 'Confirm your identity with Microsoft to complete this action.',
+  'auth.stepUp.throttled':
+    'Too many sign-in attempts came from your network. Your confirmation did not go through. Wait 15 minutes, then try again.',
   'auth.stepUp.confirm': 'Confirm with Microsoft',
   'login.entra.notLinked':
     'Your Microsoft account is not linked to a Turaco account yet. Ask your administrator to link it.',

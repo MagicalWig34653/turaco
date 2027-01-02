@@ -1246,6 +1246,8 @@ export const de: Record<MessageKey, string> = {
     'Die Anmeldung mit Microsoft ist fehlgeschlagen. Versuchen Sie es erneut oder wenden Sie sich an Ihre Administration.',
   'auth.stepUp.required':
     'Bestätigen Sie Ihre Identität mit Microsoft, um diese Aktion abzuschließen.',
+  'auth.stepUp.throttled':
+    'Von Ihrem Netzwerk kamen zu viele Anmeldeversuche. Ihre Bestätigung wurde nicht durchgeführt. Bitte warten Sie 15 Minuten und versuchen Sie es dann erneut.',
   'auth.stepUp.confirm': 'Mit Microsoft bestätigen',
   'login.entra.notLinked':
     'Ihr Microsoft-Konto ist noch keinem Turaco-Konto zugeordnet. Bitten Sie Ihre Administration, es zu verknüpfen.',
