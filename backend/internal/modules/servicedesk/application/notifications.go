@@ -103,9 +103,10 @@ func (c *Consumers) notify(ctx context.Context, tx pgx.Tx, ev events.OutboxEvent
 		if !active[id] {
 			continue
 		}
-		// A requester may stop public ticket notifications. Assignment and internal mentions
-		// belong to staff workflows and do not consult this preference.
-		if (category == "ticket.comment" || category == "ticket.resolved") && (id == t.ReporterID || id == t.AffectedUserID) {
+		// A requester may stop public ticket notifications. Assignment, internal mentions and replies on a Ticket
+		// assigned to the recipient belong to staff workflows and do not consult this preference.
+		responsible := category == "ticket.comment" && t.AssigneeID != nil && id == *t.AssigneeID
+		if !responsible && (category == "ticket.comment" || category == "ticket.resolved") && (id == t.ReporterID || id == t.AffectedUserID) {
 			if fs, ok := c.store.(FollowStore); ok {
 				following, err := fs.FollowingTx(ctx, tx, t.ID, id)
 				if err != nil {
@@ -173,9 +174,9 @@ func (c *Consumers) OnTicketResolved(ctx context.Context, tx pgx.Tx, ev events.O
 	return c.notify(ctx, tx, ev, "ticket.resolved", t, []string{t.ReporterID, t.AffectedUserID})
 }
 
-// OnCommentAdded tells the reporter and affected User about a public reply from staff,
-// and the assignee about a reply from the reporter or affected User. Internal comments
-// notify nobody.
+// OnCommentAdded tells the assignee about every public reply, and the reporter and affected User about a reply
+// from anybody else (colleague or external participant). notify drops the author and duplicates. Internal
+// comments reach only the people mentioned in them.
 func (c *Consumers) OnCommentAdded(ctx context.Context, tx pgx.Tx, ev events.OutboxEvent) error {
 	var p struct {
 		TicketID string `json:"ticketId"`
@@ -201,13 +202,14 @@ func (c *Consumers) OnCommentAdded(ctx context.Context, tx pgx.Tx, ev events.Out
 	if err != nil || !ok {
 		return err
 	}
-	if p.AuthorID == t.ReporterID || p.AuthorID == t.AffectedUserID {
-		if t.AssigneeID == nil {
-			return nil
-		}
-		return c.notify(ctx, tx, ev, "ticket.comment", t, []string{*t.AssigneeID})
+	var recipients []string
+	if t.AssigneeID != nil {
+		recipients = append(recipients, *t.AssigneeID)
 	}
-	return c.notify(ctx, tx, ev, "ticket.comment", t, []string{t.ReporterID, t.AffectedUserID})
+	if p.AuthorID != t.ReporterID && p.AuthorID != t.AffectedUserID {
+		recipients = append(recipients, t.ReporterID, t.AffectedUserID)
+	}
+	return c.notify(ctx, tx, ev, "ticket.comment", t, recipients)
 }
 
 // MajorCategory is the notification category for incident progress.

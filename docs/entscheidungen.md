@@ -73,3 +73,9 @@ Page size rules that differ from `paging.Page.Normalize` (default 50, maximum 20
 - Wer eine Verteilung mit hoher Auswirkung geplant hat (Besitzer, Ersteller, Bearbeiter, Einreicher, Terminierer), darf sie weder starten noch befördern noch fortsetzen, auch nicht nach der eigenen Pause (`ResumeDeployment`). Pausieren und Anhalten bleiben erlaubt.
 - Grund: Lino, Karte 87647C58, 31.12.2026: „Ja, zweite Person nötig“.
 - Das Zusammenführen von PR 134 ist freigegeben, obwohl dabei die `:latest`-Images und die öffentliche Website neu veröffentlicht werden (Lino, Frage E60C760F: „Ja, zusammenführen“). Kein Server-Deploy; die Freigabe gilt nur für diesen Merge.
+
+## 2027-01-02: Die zuständige Person erfährt jede öffentliche Antwort anderer
+
+- Öffentliche Antworten (meldende, betroffene oder externe Person, Kollege) erzeugen für die zuständige Person genau eine Meldung, nie für den Verfasser. Das Abbestellen als meldende Person gilt nicht für das eigene zugewiesene Ticket.
+- Fristwarnungen prüfen die Sicht auf das Ticket (Warteschlange oder Standort), nicht nur auf die Warteschlange. Ohne jede Sicht bleibt die Meldung weiter aus, weil sie Nummer und Titel nennt.
+- Grund: Karte A5721D11, Zuständige verpassten Meldungen zu ihrem Ticket.

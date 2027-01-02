@@ -68,11 +68,41 @@ func TestPublicRepliesNotifyTheAssigneeExactlyOnce(t *testing.T) {
 	}
 }
 
+// A staff member who reported their own Ticket and stopped following it as requester is still told as assignee.
+func TestPublicReplyReachesAnAssigneeWhoStoppedFollowingAsRequester(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	tk := e.raise()
+	if _, err := e.svc.SetFollowing(ctx, e.c(e.alice), e.user(), tk.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE servicedesk.tickets SET assignee_user_id=$2 WHERE id=$1`, tk.ID, e.alice); err != nil {
+		t.Fatal(err)
+	}
+	payload, err := json.Marshal(map[string]any{"ticketId": tk.ID, "authorId": e.agent, "internal": false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	n := &capture{}
+	consumers := application.NewConsumers(repository.New(e.pool), dir{active: map[string]bool{e.alice: true}}, n)
+	if err := consumers.OnCommentAdded(ctx, tx, events.OutboxEvent{ID: e.corr, EventType: "TicketCommentAdded", Payload: payload, ActorID: &e.agent}); err != nil {
+		t.Fatal(err)
+	}
+	if len(n.intents) != 1 || n.intents[0].RecipientUserID != e.alice {
+		t.Fatalf("notifications = %+v, want one for the assignee", n.intents)
+	}
+}
+
 type serviceRecipients struct{ svc *application.Service }
 
 func (serviceRecipients) TeamMemberIDs(context.Context, string) ([]string, error) { return nil, nil }
-func (r serviceRecipients) MaySeeQueue(ctx context.Context, tx pgx.Tx, userID, queueID string) (bool, error) {
-	return r.svc.MaySeeQueue(ctx, tx, userID, queueID)
+func (r serviceRecipients) MaySeeTicket(ctx context.Context, tx pgx.Tx, userID, queueID string, locationID *string) (bool, error) {
+	return r.svc.MaySeeTicket(ctx, tx, userID, queueID, locationID)
 }
 
 // An assignee who sees Tickets only through a Location gets the deadline warning of their Ticket, once.
