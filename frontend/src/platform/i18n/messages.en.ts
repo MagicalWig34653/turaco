@@ -1203,6 +1203,8 @@ export const en = {
   'auth.stepUp.confirm': 'Confirm with Microsoft',
   'login.entra.notLinked':
     'Your Microsoft account is not linked to a Turaco account yet. Ask your administrator to link it.',
+  'login.entra.throttled':
+    'Too many sign-in attempts came from your network. Wait 15 minutes, then try again.',
   'login.entra.unavailable':
     'Microsoft sign-in is temporarily unavailable. Try again later or use another sign-in method.',
   'login.kerberos.trying': 'Trying Windows sign-in…',

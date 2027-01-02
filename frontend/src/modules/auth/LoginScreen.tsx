@@ -15,14 +15,18 @@ import { loginErrorMessage } from './loginErrors';
 
 type Mode = 'password' | 'emergency';
 
-/** Generic messages for the failure codes the Entra callback puts into the login page URL. */
+/** Generic messages for the failure codes the Entra start and callback puts into the login page URL. */
 const entraErrorKeys: Record<
   string,
-  'login.entra.failed' | 'login.entra.notLinked' | 'login.entra.unavailable'
+  | 'login.entra.failed'
+  | 'login.entra.notLinked'
+  | 'login.entra.unavailable'
+  | 'login.entra.throttled'
 > = {
   entra_failed: 'login.entra.failed',
   entra_not_linked: 'login.entra.notLinked',
   entra_unavailable: 'login.entra.unavailable',
+  entra_throttled: 'login.entra.throttled',
 };
 
 /** Wording for the form that asks for an email address instead of a username. */

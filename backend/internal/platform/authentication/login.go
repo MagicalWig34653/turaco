@@ -407,6 +407,13 @@ func (h *loginHandler) begin(r *http.Request) attempt {
 // proceed. Otherwise it has answered 429 (or 500) and the caller must stop;
 // throttled requests are logged but not audited.
 func (h *loginHandler) reserve(w http.ResponseWriter, r *http.Request, a attempt, key string, client bool) bool {
+	return h.reserveOr(w, r, a, key, client, func() {
+		httpx.WriteError(w, http.StatusTooManyRequests, "auth.too_many_attempts", "Too many failed attempts. Try again later.")
+	})
+}
+
+// reserveOr is reserve with the caller's own answer to a throttled request.
+func (h *loginHandler) reserveOr(w http.ResponseWriter, r *http.Request, a attempt, key string, client bool, refuse func()) bool {
 	reserveFn := h.throttle.ReserveIdentifier
 	if client {
 		reserveFn = h.throttle.ReserveClient
@@ -425,7 +432,7 @@ func (h *loginHandler) reserve(w http.ResponseWriter, r *http.Request, a attempt
 	}
 	h.logger.WarnContext(r.Context(), "login throttled", "request_id", httpx.RequestID(w), "client_ip", a.ip)
 	w.Header().Set("Retry-After", strconv.Itoa(secs))
-	httpx.WriteError(w, http.StatusTooManyRequests, "auth.too_many_attempts", "Too many failed attempts. Try again later.")
+	refuse()
 	return false
 }
 

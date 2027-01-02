@@ -1249,6 +1249,8 @@ export const de: Record<MessageKey, string> = {
   'auth.stepUp.confirm': 'Mit Microsoft bestätigen',
   'login.entra.notLinked':
     'Ihr Microsoft-Konto ist noch keinem Turaco-Konto zugeordnet. Bitten Sie Ihre Administration, es zu verknüpfen.',
+  'login.entra.throttled':
+    'Von Ihrem Netzwerk kamen zu viele Anmeldeversuche. Bitte warten Sie 15 Minuten und versuchen Sie es dann erneut.',
   'login.entra.unavailable':
     'Die Anmeldung mit Microsoft ist vorübergehend nicht verfügbar. Versuchen Sie es später erneut oder nutzen Sie eine andere Anmeldeart.',
   'login.kerberos.trying': 'Windows-Anmeldung wird versucht…',

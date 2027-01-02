@@ -8973,13 +8973,13 @@ paths:
     get:
       operationId: entraLoginStart
       summary: Start the sign-in with Microsoft Entra ID.
-      description: "404 auth.method_unavailable when Entra sign-in is not configured. Creates a server-side login transaction (state, nonce, PKCE S256 verifier; only hashes of state and browser binding are stored, ten minutes, single use), sets the browser-binding cookie (`__Host-turaco_oidc` in secure deployments; HttpOnly, SameSite=Lax) and redirects (302) to the Entra authorization endpoint. `returnTo` must be a relative in-app path; anything else is replaced by `/`. 503 when too many sign-ins are pending."
+      description: "404 auth.method_unavailable when Entra sign-in is not configured. Creates a server-side login transaction (state, nonce, PKCE S256 verifier; only hashes of state and browser binding are stored, ten minutes, single use), sets the browser-binding cookie (`__Host-turaco_oidc` in secure deployments; HttpOnly, SameSite=Lax) and redirects (302) to the Entra authorization endpoint. `returnTo` must be a relative in-app path; anything else is replaced by `/`. 503 when too many sign-ins are pending. Starts have a client budget (own key `ip:entra-start/...`); a successful sign-in or step-up gives its attempt back. A throttled client is redirected (302, with Retry-After) to `/login?error=entra_throttled`."
       parameters:
         - {name: returnTo, in: query, required: false, schema: {type: string, maxLength: 512}, description: Relative path to open after sign-in.}
         - {name: stepUp, in: query, required: false, schema: {type: string, enum: ['1']}, description: Bind a fresh Entra authentication to the current Entra session. Requires the session cookie; requests prompt=login and max_age=0.}
       responses:
         '302':
-          description: Redirect to Microsoft.
+          description: Redirect to Microsoft, or to the login page with `entra_throttled`.
         '404':
           description: Entra sign-in is not configured (auth.method_unavailable).
           content:
@@ -8999,7 +8999,7 @@ paths:
     get:
       operationId: entraLoginCallback
       summary: Complete the sign-in with Microsoft Entra ID.
-      description: "Top-level GET navigation from Microsoft. The client attempt is reserved first (own budget `ip:entra/...`), the transaction is consumed (also on failure) and its browser binding is checked, the code is exchanged with the client credential, and the ID token is validated (RS256 only, issuer bound to the token's own tenant, tenant allow-list, audience, expiry and skew, nonce). The identity key is tenant id + object id. Resolution order: an existing link; the hybrid source-anchor match (only with ENTRA_LINK_DIRECTORY_PROVIDER_KEY, home tenant members only, audited `organization.external_identity.linked` via `source_anchor`); automatic provisioning of an employee without roles or teams when the setting `auth.entra_provisioning` is `auto_employee` (home tenant members only, `organization.user.provisioned`); otherwise `entra_not_linked`. An email address never links a User; a primary email that another User already has refuses provisioning (reason `email_conflict`, audited with `organization.user.provisioning_refused`). On success the session cookie is set (the session lasts at most ENTRA_SESSION_MAX_AGE and the setting `auth.session_absolute_timeout`) and the browser is redirected (302) to the stored `returnTo`. Every failure redirects to `/login?error=entra_failed|entra_not_linked|entra_unavailable` after the minimum response time and is audited (`auth.login.failed`, method `entra`, reason) without claims, codes or tokens."
+      description: "Top-level GET navigation from Microsoft. The client attempt is reserved first (own budget `ip:entra/...`), the transaction is consumed (also on failure) and its browser binding is checked, the code is exchanged with the client credential, and the ID token is validated (RS256 only, issuer bound to the token's own tenant, tenant allow-list, audience, expiry and skew, nonce). The identity key is tenant id + object id. Resolution order: an existing link; the hybrid source-anchor match (only with ENTRA_LINK_DIRECTORY_PROVIDER_KEY, home tenant members only, audited `organization.external_identity.linked` via `source_anchor`); automatic provisioning of an employee without roles or teams when the setting `auth.entra_provisioning` is `auto_employee` (home tenant members only, `organization.user.provisioned`); otherwise `entra_not_linked`. An email address never links a User; a primary email that another User already has refuses provisioning (reason `email_conflict`, audited with `organization.user.provisioning_refused`). On success the session cookie is set (the session lasts at most ENTRA_SESSION_MAX_AGE and the setting `auth.session_absolute_timeout`) and the browser is redirected (302) to the stored `returnTo`. Every failure redirects to `/login?error=entra_failed|entra_not_linked|entra_unavailable` after the minimum response time and is audited (`auth.login.failed`, method `entra`, reason) without claims, codes or tokens. A successful sign-in or step-up gives the start and callback attempts back; a throttled client is redirected (302, with Retry-After) to `/login?error=entra_throttled` before any work."
       parameters:
         - {name: code, in: query, required: false, schema: {type: string, maxLength: 4096}}
         - {name: state, in: query, required: false, schema: {type: string, maxLength: 128}}
@@ -9009,11 +9009,6 @@ paths:
           description: Redirect to the requested page, or to the login page with a generic error code.
         '404':
           description: Entra sign-in is not configured (auth.method_unavailable).
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/Error'}
-        '429':
-          description: Too many attempts from this client (auth.too_many_attempts).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}

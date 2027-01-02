@@ -36,6 +36,7 @@ const (
 	entraFailedCode      = "entra_failed"
 	entraNotLinkedCode   = "entra_not_linked"
 	entraUnavailableCode = "entra_unavailable"
+	entraThrottledCode   = "entra_throttled"
 	// loginPagePath is where failures go; the page shows a generic message for the code.
 	loginPagePath = "/login"
 )
@@ -205,6 +206,29 @@ func safeReturnTo(raw string) string {
 	return raw
 }
 
+func entraStartKey(ip string) string {
+	return "ip:entra-start/" + strings.TrimPrefix(ClientKey(ip), "ip:")
+}
+
+// reserveEntra is reserve for the Entra endpoints. The browser navigates to them, so a throttled request goes to
+// the sign-in page instead of getting a JSON error.
+func (h *loginHandler) reserveEntra(w http.ResponseWriter, r *http.Request, a attempt, key string) bool {
+	return h.reserveOr(w, r, a, key, true, func() {
+		http.Redirect(w, r, loginPagePath+"?error="+entraThrottledCode, http.StatusFound)
+	})
+}
+
+// refundEntra gives a successful sign-in its start and callback attempts back: many people share one address,
+// so only sign-ins that do not complete use up the client budget.
+func (h *loginHandler) refundEntra(w http.ResponseWriter, r *http.Request, a attempt) {
+	ctx := context.WithoutCancel(r.Context())
+	for _, key := range []string{entraStartKey(a.ip), a.ipKey} {
+		if err := h.throttle.Refund(ctx, key); err != nil {
+			h.logger.ErrorContext(ctx, "refund login throttle failed", "request_id", httpx.RequestID(w), "error", err)
+		}
+	}
+}
+
 func (h *loginHandler) entraStart(w http.ResponseWriter, r *http.Request) {
 	if !h.entraEnabled() {
 		httpx.WriteError(w, http.StatusNotFound, "auth.method_unavailable", "This login method is not available.")
@@ -213,7 +237,7 @@ func (h *loginHandler) entraStart(w http.ResponseWriter, r *http.Request) {
 	// Starts have their own client budget, taken before any database work: an anonymous caller must not be able
 	// to fill the table of pending transactions and lock everyone out.
 	a := h.begin(r)
-	if !h.reserve(w, r, a, "ip:entra-start/"+strings.TrimPrefix(a.ipKey, "ip:"), true) {
+	if !h.reserveEntra(w, r, a, entraStartKey(a.ip)) {
 		return
 	}
 	state, err1 := randomURLToken()
@@ -279,7 +303,7 @@ func (h *loginHandler) entraCallback(w http.ResponseWriter, r *http.Request) {
 	a := h.begin(r)
 	// The callback has its own client budget (like Kerberos) and is reserved before any database or network work.
 	a.ipKey = "ip:entra/" + strings.TrimPrefix(a.ipKey, "ip:")
-	if !h.reserve(w, r, a, a.ipKey, true) {
+	if !h.reserveEntra(w, r, a, a.ipKey) {
 		return
 	}
 	q := r.URL.Query()
@@ -409,10 +433,7 @@ func (h *loginHandler) entraCallback(w http.ResponseWriter, r *http.Request) {
 		writeInternal(h.logger, w, r, err)
 		return
 	}
-	ctx := context.WithoutCancel(r.Context())
-	if err := h.throttle.Refund(ctx, a.ipKey); err != nil {
-		h.logger.ErrorContext(ctx, "refund login throttle failed", "request_id", httpx.RequestID(w), "error", err)
-	}
+	h.refundEntra(w, r, a)
 	// Idle expiry slides on authenticated requests and is enforced by the session service.
 	SetCookie(w, sessionToken, sess.AbsoluteExpiresAt, h.cfg.SecureCookie)
 	http.Redirect(w, r, tx.returnTo, http.StatusFound)
@@ -461,6 +482,7 @@ func (h *loginHandler) entraStepUp(w http.ResponseWriter, r *http.Request, a att
 		h.entraStepFailure(w, r, a, flow.stepSessionID, "session_changed")
 		return
 	}
+	h.refundEntra(w, r, a)
 	http.Redirect(w, r, flow.returnTo, http.StatusFound)
 }
 
