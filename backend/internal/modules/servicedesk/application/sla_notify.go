@@ -22,10 +22,10 @@ type SLANotifyStore interface {
 	SLANotifyFacts(ctx context.Context, tx pgx.Tx, ticketID, kind string) (SLANotifyFacts, bool, error)
 }
 
-// SLARecipients resolves who may be told: the members of a Team and whether a User can still view a Queue.
+// SLARecipients resolves who may be told: the members of a Team and whether a User can still view a Ticket.
 type SLARecipients interface {
 	TeamMemberIDs(ctx context.Context, teamID string) ([]string, error)
-	MaySeeQueue(ctx context.Context, tx pgx.Tx, userID, queueID string) (bool, error)
+	MaySeeTicket(ctx context.Context, tx pgx.Tx, userID, queueID string, locationID *string) (bool, error)
 }
 
 // WithSLA enables the SLA notification consumers. now may be nil (the wall clock).
@@ -48,8 +48,8 @@ func (c *Consumers) OnTicketSLABreached(ctx context.Context, tx pgx.Tx, ev event
 	return c.onSLA(ctx, tx, ev, "ticket.sla_breached")
 }
 
-// onSLA notifies the assignee, or when there is none the active members of the Queue's default Team who can view
-// the Queue. It re-reads the clock and drops the notification when the clock no longer runs, and drops events older
+// onSLA notifies the assignee, or when there is none the active members of the Queue's default Team; only
+// those who can view the Ticket, through its Queue or its affected Location. It re-reads the clock and drops the notification when the clock no longer runs, and drops events older
 // than SLANotifyMaxAge. The notification carries the reference and title like ticket.assigned.
 func (c *Consumers) onSLA(ctx context.Context, tx pgx.Tx, ev events.OutboxEvent, category string) error {
 	var p struct {
@@ -85,7 +85,7 @@ func (c *Consumers) onSLA(ctx context.Context, tx pgx.Tx, ev events.OutboxEvent,
 	}
 	var recipients []string
 	for _, id := range candidates {
-		may, err := c.slaRecipients.MaySeeQueue(ctx, tx, id, facts.QueueID)
+		may, err := c.slaRecipients.MaySeeTicket(ctx, tx, id, facts.QueueID, t.AffectedLocationID)
 		if err != nil {
 			return err
 		}

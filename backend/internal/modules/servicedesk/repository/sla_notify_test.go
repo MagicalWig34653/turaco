@@ -41,7 +41,7 @@ type slaRecipientsFake struct {
 func (r slaRecipientsFake) TeamMemberIDs(context.Context, string) ([]string, error) {
 	return r.members, nil
 }
-func (r slaRecipientsFake) MaySeeQueue(_ context.Context, _ pgx.Tx, userID, _ string) (bool, error) {
+func (r slaRecipientsFake) MaySeeTicket(_ context.Context, _ pgx.Tx, userID, _ string, _ *string) (bool, error) {
 	return !r.blind[userID], nil
 }
 

@@ -22,7 +22,7 @@ func SLASweeper(pool *pgxpool.Pool, enabled func(context.Context) (bool, error))
 }
 
 // slaRecipients resolves the recipients of SLA notifications: default Team members (Organization) who can still
-// view the Queue (the Service Desk access rules).
+// view the Ticket (the Service Desk access rules).
 type slaRecipients struct {
 	dir *orgpublic.WorkDirectory
 	svc *servicedeskapp.Service
@@ -32,8 +32,8 @@ func (r slaRecipients) TeamMemberIDs(ctx context.Context, teamID string) ([]stri
 	return r.dir.CurrentMemberIDs(ctx, teamID)
 }
 
-func (r slaRecipients) MaySeeQueue(ctx context.Context, tx pgx.Tx, userID, queueID string) (bool, error) {
-	return r.svc.MaySeeQueue(ctx, tx, userID, queueID)
+func (r slaRecipients) MaySeeTicket(ctx context.Context, tx pgx.Tx, userID, queueID string, locationID *string) (bool, error) {
+	return r.svc.MaySeeTicket(ctx, tx, userID, queueID, locationID)
 }
 
 // SLARecipients is the recipient resolver of the SLA notification consumers.

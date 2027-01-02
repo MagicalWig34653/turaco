@@ -574,10 +574,11 @@ func (s *Service) assigneeMaySee(ctx context.Context, tx pgx.Tx, userID, queueID
 	return false, nil
 }
 
-// MaySeeQueue reports whether the User can view the Queue (global permissions or a grant). It serves the SLA
+// MaySeeTicket reports whether the User can view a Ticket of the Queue affecting the Location (global permissions, a
+// Queue grant or a Location-scoped permission). It serves the SLA
 // notification recipients: a notification must not reach anybody who could not open the Ticket.
-func (s *Service) MaySeeQueue(ctx context.Context, tx pgx.Tx, userID, queueID string) (bool, error) {
-	return s.assigneeMaySee(ctx, tx, userID, queueID, nil)
+func (s *Service) MaySeeTicket(ctx context.Context, tx pgx.Tx, userID, queueID string, locationID *string) (bool, error) {
+	return s.assigneeMaySee(ctx, tx, userID, queueID, locationID)
 }
 
 // Assign sets the assignee and/or the routing Team (nil leaves a field, an empty string clears it). A new ticket
