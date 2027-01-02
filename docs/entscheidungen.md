@@ -67,6 +67,7 @@ Page size rules that differ from `paging.Page.Normalize` (default 50, maximum 20
 - Nur im Leerlauf abgelaufene Sessions bleiben bis zum Ende der Höchstlaufzeit. Grund: Sie sind schon unbrauchbar, und die Karte verlangt den Index auf `absolute_expires_at`.
 - Das Nebenbei-Aufräumen beim Login ist entfernt. Grund: Es soll nur einen Weg geben. Läuft der Worker nicht, wachsen beide Tabellen.
 | 2027-01-01 | Pull request 122 is merged only for its two database tests (AI start with module switches, setup page with the real grant operation) and one status sentence; `setup/handler.go` and the setup decision stay as merged by pull requests 128 and 129. | Card 3963A112, accepted by Lino: the fix itself was already on main, the tests were not. |
+| 2027-01-02 | A successful Entra sign-in or step-up gives its start and callback attempt back; a throttled Entra request redirects to `/login?error=entra_throttled` instead of answering 429 JSON. | Card F9E6FEDB: sites share one address and both endpoints are browser navigations. Sign-ins that do not complete stay limited (30 per 15 minutes). |
 
 ## 2027-01-01: Eine heikle Verteilung setzt nach einer Pause eine zweite Person fort
 
