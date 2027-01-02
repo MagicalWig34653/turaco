@@ -41,7 +41,9 @@ test.describe('sign-in', () => {
   });
 
   test('explains a throttled Microsoft sign-in on the sign-in page', async ({ page }) => {
-    await mockApi(page, { methods: { password: false, kerberos: false, emergency: false, entra: true } });
+    await mockApi(page, {
+      methods: { password: false, kerberos: false, emergency: false, entra: true },
+    });
     await page.goto('/login?error=entra_throttled');
     await expect(page.getByRole('alert')).toContainText('Too many sign-in attempts');
     await expect(page.getByRole('link', { name: 'Sign in with Microsoft Entra' })).toBeVisible();
