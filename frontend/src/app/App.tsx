@@ -21,7 +21,7 @@ import {
   TeamCoverageScreen,
   PresenceAdminScreen,
 } from '../modules/presence/PresenceScreens';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { HealthScreen, IntegrationsScreen, SystemScreen } from '../modules/health/HealthScreens';
 import { SetupScreen } from '../modules/health/SetupScreen';
@@ -162,6 +162,8 @@ import { DirectorySyncScreen } from '../modules/directory/DirectorySyncScreen';
 import { I18nProvider, useI18n } from '../platform/i18n/I18nProvider';
 import { matchRoute } from '../platform/router/routing';
 import { navigate, useLocation } from '../platform/router/Router';
+import { leaveSignInPage } from '../platform/api/stepUp';
+import { Alert } from '../platform/ui/Alert';
 import { SessionProvider, useSession } from '../platform/session/SessionProvider';
 import { ThemeProvider } from '../platform/theme/ThemeProvider';
 import { ExternalApp } from './ExternalApp';
@@ -469,8 +471,14 @@ function AuthenticatedApp() {
   const { enabled, loading } = useModules();
   const { pathname } = useLocation();
 
+  const [throttledOn, setThrottledOn] = useState<string | null>(null);
+
   useEffect(() => {
-    if (pathname === '/login') navigate('/', { replace: true });
+    // The location is checked too: a repeated effect run must not redirect a second time.
+    if (pathname !== '/login' || window.location.pathname !== '/login') return;
+    const { throttled, target } = leaveSignInPage(window.location.search);
+    if (throttled) setThrottledOn(new URL(target, window.location.origin).pathname);
+    navigate(target, { replace: true });
   }, [pathname]);
 
   const match = matchRoute(appRoutes, pathname);
@@ -485,6 +493,7 @@ function AuthenticatedApp() {
   const available = pathEnabled(match.route.pattern, enabled);
   return (
     <Shell title={allowed ? t(match.route.titleKey) : t('forbidden.title')}>
+      {throttledOn === pathname ? <Alert kind="error">{t('auth.stepUp.throttled')}</Alert> : null}
       {loading ? (
         <p role="status">{t('state.loading')}</p>
       ) : !available ? (

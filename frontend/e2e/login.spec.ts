@@ -152,3 +152,22 @@ test('an anonymous deep link ends on the sign-in page', async ({ page }) => {
   await page.goto('/admin/roles');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
+
+// A signed-in person who confirms with Microsoft must learn about a throttled confirmation, on their own page.
+test('a throttled Microsoft confirmation keeps the page and explains itself', async ({ page }) => {
+  const state = await mockApi(page);
+  state.signedIn = true;
+  await page.route('**/api/v1/notifications**', (route) =>
+    route.fulfill({
+      status: 403,
+      json: { error: { code: 'auth.step_up_required', message: 'Confirm first.' } },
+    }),
+  );
+  await page.route('**/api/v1/auth/entra/start**', (route) =>
+    route.fulfill({ status: 302, headers: { location: '/login?error=entra_throttled' } }),
+  );
+  await page.goto('/notifications?filter=unread');
+  await page.getByRole('button', { name: 'Confirm with Microsoft' }).first().click();
+  await expect(page.getByText('Your confirmation did not go through')).toBeVisible();
+  await expect(page).toHaveURL(/\/notifications\?filter=unread$/);
+});
