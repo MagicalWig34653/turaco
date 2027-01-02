@@ -634,20 +634,77 @@ func (d *racingDirectory) LockEntraLink(context.Context, pgx.Tx, string, string,
 	return false, nil
 }
 
+// Sites share one address, so successful sign-ins, step-ups included, must not use up the client budget.
+func TestEntraSuccessfulSignInsDoNotUseUpTheClientBudget(t *testing.T) {
+	p := &fakeOIDC{identity: VerifiedIdentity{TenantID: entraTenant, ObjectID: entraObject}}
+	f := newEntraFixture(t, p)
+	f.now = time.Now
+	for i := 1; i <= defaultClientLimit+1; i++ {
+		start := f.get("/api/v1/auth/entra/start")
+		if start.Code != http.StatusFound || !strings.HasPrefix(start.Header().Get("Location"), "https://login.example.test/") {
+			t.Fatalf("sign-in %d: start refused: %d %s", i, start.Code, start.Header().Get("Location"))
+		}
+		u, _ := url.Parse(start.Header().Get("Location"))
+		rec := f.callback(u.Query().Get("state"), "c", start.Result().Cookies()[0])
+		if rec.cookieToken(false) == "" {
+			t.Fatalf("sign-in %d: no session: %d %s", i, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+}
+
+func TestEntraSuccessfulStepUpsDoNotUseUpTheClientBudget(t *testing.T) {
+	p := &fakeOIDC{identity: VerifiedIdentity{TenantID: entraTenant, ObjectID: entraObject}}
+	f := newEntraFixture(t, p)
+	f.now = time.Now
+	state, _, binding := f.startEntra("/")
+	token := f.callback(state, "login", binding).cookieToken(false)
+	session := func(r *http.Request) { r.AddCookie(&http.Cookie{Name: CookieName(false), Value: token}) }
+	for i := 1; i <= defaultClientLimit+1; i++ {
+		now := time.Now().UTC()
+		p.identity.AMR, p.identity.AuthTime = []string{"mfa"}, &now
+		start := f.get("/api/v1/auth/entra/start?stepUp=1&returnTo=%2Fdone", session)
+		u, _ := url.Parse(start.Header().Get("Location"))
+		if u.Host != "login.example.test" {
+			t.Fatalf("step-up %d: start refused: %d %s", i, start.Code, start.Header().Get("Location"))
+		}
+		rec := f.get("/api/v1/auth/entra/callback?state="+url.QueryEscape(u.Query().Get("state"))+"&code=step", session,
+			func(r *http.Request) { r.AddCookie(start.Result().Cookies()[0]) })
+		if rec.Header().Get("Location") != "/done" {
+			t.Fatalf("step-up %d: %d %s", i, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+}
+
+// Start and callback are browser navigations: a lock must show the sign-in page, never a JSON body.
 func TestEntraStartIsThrottledPerClient(t *testing.T) {
 	f := newLoginFixture(t, withEntra(&fakeOIDC{}, fakeEntraDirectory{users: map[string]string{}}, time.Hour), withClientLimit(3))
 	f.trackKey("ip:entra-start/" + f.ip)
 	t.Cleanup(func() { _, _ = f.pool.Exec(context.Background(), `DELETE FROM platform.oidc_login_transactions`) })
-	codes := make([]int, 0, 6)
+	var last loginResponse
 	for i := 0; i < 6; i++ {
-		codes = append(codes, f.get("/api/v1/auth/entra/start").Code)
+		last = f.get("/api/v1/auth/entra/start")
+		if i < 3 && !strings.HasPrefix(last.Header().Get("Location"), "https://login.example.test/") {
+			t.Fatalf("start %d refused: %d", i+1, last.Code)
+		}
 	}
-	if codes[0] != http.StatusFound || codes[5] != http.StatusTooManyRequests {
-		t.Fatalf("start must be limited per client: %v", codes)
+	if last.Code != http.StatusFound || loginErrorCode(last) != "entra_throttled" || last.Header().Get("Retry-After") == "" {
+		t.Fatalf("abandoned starts must be limited and lead to the sign-in page: %d %s", last.Code, last.Body.String())
 	}
 	var pending int
 	_ = f.pool.QueryRow(context.Background(), `SELECT count(*) FROM platform.oidc_login_transactions`).Scan(&pending)
 	if pending > 3 {
 		t.Fatalf("throttled starts must not write transactions: %d", pending)
+	}
+}
+
+func TestEntraCallbackLockLeadsToTheSignInPage(t *testing.T) {
+	f := newLoginFixture(t, withEntra(&fakeOIDC{}, fakeEntraDirectory{users: map[string]string{}}, time.Hour), withClientLimit(3))
+	f.trackKey("ip:entra/" + f.ip)
+	var last loginResponse
+	for i := 0; i < 5; i++ {
+		last = f.callback("unknown-state", "c", nil)
+	}
+	if last.Code != http.StatusFound || loginErrorCode(last) != "entra_throttled" {
+		t.Fatalf("%d %s", last.Code, last.Body.String())
 	}
 }
